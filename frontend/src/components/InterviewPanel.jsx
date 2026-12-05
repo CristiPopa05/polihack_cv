@@ -1,9 +1,54 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Loader2, Plus, Send } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { Button3D } from '@/components/ui/Button3D';
-import { Input, Textarea } from '@/components/ui/input';
-import { useApp } from '@/context/AppContext';
+import { useEffect, useState } from "react";
+import { ArrowRight, Check, Loader2, Plus, Send } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Button3D } from "@/components/ui/Button3D";
+import { Input, Textarea } from "@/components/ui/input";
+import { useApp } from "@/context/AppContext";
+
+const POPULAR_ROLES = [
+  'Vânzări',
+  'Customer support',
+  'Contabil',
+  'Resurse umane',
+  'Marketing',
+  'Programator',
+  'Asistent medical',
+  'Asistent administrativ',
+  'Șofer',
+  'Ospătar',
+];
+const STUDENT_TYPES = ["Internship", "Part-time", "Junior"];
+const STUDY_FIELDS = [
+  "Orice domeniu",
+  "IT / Informatică",
+  "Economie / Finanțe",
+  "Marketing / Comunicare",
+  "Resurse umane",
+  "Inginerie",
+  "Drept",
+  "Medicină / Farmacie",
+  "Psihologie",
+  "Limbi străine",
+  "Arhitectură / Design",
+];
+// Short search keywords per study field (the job sites search by title).
+const FIELD_KEYWORDS = {
+  "Orice domeniu": "",
+  "IT / Informatică": "IT",
+  "Economie / Finanțe": "economist",
+  "Marketing / Comunicare": "marketing",
+  "Resurse umane": "HR",
+  Inginerie: "inginer",
+  Drept: "juridic",
+  "Medicină / Farmacie": "medical",
+  Psihologie: "psiholog",
+  "Limbi străine": "limbi straine",
+  "Arhitectură / Design": "design",
+};
+const studentRole = (type, field) =>
+  [type, FIELD_KEYWORDS[field] ?? field].filter(Boolean).join(" ");
+const chip = (active) =>
+  `flex min-h-[40px] items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold ${active ? "border-[#2A7B6F] bg-[#E5F1EE] text-[#1E5C53]" : "border-[#E4DFD3] bg-[#F5F2EB]"}`;
 
 export function InterviewPanel({ onReview }) {
   const {
@@ -15,21 +60,24 @@ export function InterviewPanel({ onReview }) {
     readyForSearch,
     masterCV,
   } = useApp();
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [contact, setContact] = useState({
-    full_name: '',
-    email: '',
-    phone: '',
+    full_name: "",
+    email: "",
+    phone: "",
   });
   const [direction, setDirection] = useState({
-    target_role: '',
-    location: '',
-    work_mode: '',
+    target_role: "",
+    location: "",
+    work_mode: "",
   });
+  const [studentMode, setStudentMode] = useState(false);
+  const [studentType, setStudentType] = useState("Internship");
+  const [studyField, setStudyField] = useState("Orice domeniu");
   const [skills, setSkills] = useState([]);
-  const [customSkill, setCustomSkill] = useState('');
-  const [languagesText, setLanguagesText] = useState('');
+  const [customSkill, setCustomSkill] = useState("");
+  const [languagesText, setLanguagesText] = useState("");
   const [showAll, setShowAll] = useState(false);
   const navigate = useNavigate();
   const section = progress?.current_section;
@@ -37,17 +85,19 @@ export function InterviewPanel({ onReview }) {
     const profile = masterCV?.profile;
     if (!profile) return;
     setContact({
-      full_name: profile.full_name || '',
-      email: profile.email || '',
-      phone: profile.phone || '',
+      full_name: profile.full_name || "",
+      email: profile.email || "",
+      phone: profile.phone || "",
     });
+    const role = profile.target_roles?.[0] || "";
+    setStudentMode(STUDENT_TYPES.some((type) => role.startsWith(type)));
     setDirection({
-      target_role: profile.target_roles?.[0] || '',
-      location: profile.location_preference || '',
-      work_mode: profile.work_mode || '',
+      target_role: role,
+      location: profile.location_preference || "",
+      work_mode: profile.work_mode || "",
     });
     setSkills(profile.skills || []);
-    setLanguagesText((profile.languages || []).join('; '));
+    setLanguagesText((profile.languages || []).join("; "));
   }, [masterCV, section]);
   const send = async (event) => {
     event.preventDefault();
@@ -56,7 +106,7 @@ export function InterviewPanel({ onReview }) {
     setBusy(true);
     try {
       await handleInterview(text);
-      setMessage('');
+      setMessage("");
     } catch {
       /* Shared error; response preserved. */
     } finally {
@@ -67,7 +117,7 @@ export function InterviewPanel({ onReview }) {
     setBusy(true);
     try {
       await handleSectionAnswer(section, values);
-      setMessage('');
+      setMessage("");
     } catch {
       /* Shared error; inputs preserved. */
     } finally {
@@ -89,7 +139,7 @@ export function InterviewPanel({ onReview }) {
     const value = customSkill.trim();
     if (value) {
       setSkills((items) => [...new Set([...items, value])]);
-      setCustomSkill('');
+      setCustomSkill("");
     }
   };
   if (!progress?.steps)
@@ -106,7 +156,7 @@ export function InterviewPanel({ onReview }) {
           Un CV complet, pas cu pas
         </p>
         <h1 className="font-display text-2xl font-extrabold">
-          {section ? progress.current_label : 'Profilul tău este conturat'}
+          {section ? progress.current_label : "Profilul tău este conturat"}
         </h1>
         <p className="mt-2 text-base text-[#5C6660]">
           Începem cu datele de bază, apoi adunăm exemple din experiență,
@@ -120,18 +170,18 @@ export function InterviewPanel({ onReview }) {
           onClick={() => setShowAll((value) => !value)}
         >
           {showAll
-            ? 'Arată doar ultimele mesaje'
-            : 'Vezi conversația anterioară'}
+            ? "Arată doar ultimele mesaje"
+            : "Vezi conversația anterioară"}
         </button>
       )}
       <div aria-live="polite" className="flex flex-col gap-3">
         {visible.map((item, index) => (
           <div
             key={`${conversation.length - visible.length + index}`}
-            className={`rounded-3xl p-4 ${item.role === 'assistant' ? 'mr-3 border border-[#E4DFD3] bg-[#FAF8F4]' : 'ml-5 bg-[#E5F1EE]'}`}
+            className={`rounded-3xl p-4 ${item.role === "assistant" ? "mr-3 border border-[#E4DFD3] bg-[#FAF8F4]" : "ml-5 bg-[#E5F1EE]"}`}
           >
             <p className="mb-1 text-xs font-bold text-[#2A7B6F]">
-              {item.role === 'assistant' ? 'Consilierul tău AI' : 'Tu'}
+              {item.role === "assistant" ? "Consilierul tău AI" : "Tu"}
             </p>
             <p className="whitespace-pre-wrap text-base leading-relaxed">
               {item.content}
@@ -139,7 +189,7 @@ export function InterviewPanel({ onReview }) {
           </div>
         ))}
       </div>
-      {section === 'contact' ? (
+      {section === "contact" ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -194,7 +244,7 @@ export function InterviewPanel({ onReview }) {
             de contact
           </Button3D>
         </form>
-      ) : section === 'direction' ? (
+      ) : section === "direction" ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -202,20 +252,119 @@ export function InterviewPanel({ onReview }) {
           }}
           className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4"
         >
-          <label className="text-sm font-bold">
-            Rolul sau ocupația dorită
-            <Input
-              required
-              placeholder="De exemplu: contabil, asistent medical, agent vânzări"
-              value={direction.target_role}
-              onChange={(event) =>
-                setDirection((value) => ({
-                  ...value,
-                  target_role: event.target.value,
-                }))
-              }
-            />
-          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              [false, "Știu ce vreau"],
+              [true, "Sunt student / nu știu încă"],
+            ].map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={studentMode === value}
+                disabled={busy}
+                onClick={() => {
+                  setStudentMode(value);
+                  setDirection((current) => ({
+                    ...current,
+                    target_role: value
+                      ? studentRole(studentType, studyField)
+                      : "",
+                  }));
+                }}
+                className={`${chip(studentMode === value)} justify-center text-center`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {studentMode ? (
+            <>
+              <p className="text-sm font-bold">Ce cauți?</p>
+              <div className="flex flex-wrap gap-2">
+                {STUDENT_TYPES.map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={studentType === type}
+                    disabled={busy}
+                    onClick={() => {
+                      setStudentType(type);
+                      setDirection((value) => ({
+                        ...value,
+                        target_role: studentRole(type, studyField),
+                      }));
+                    }}
+                    className={chip(studentType === type)}
+                  >
+                    {studentType === type && <Check className="size-3" />}
+                    {type}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm font-bold">Ce studiezi?</p>
+              <div className="flex flex-wrap gap-2">
+                {STUDY_FIELDS.map((field) => (
+                  <button
+                    key={field}
+                    type="button"
+                    aria-pressed={studyField === field}
+                    disabled={busy}
+                    onClick={() => {
+                      setStudyField(field);
+                      setDirection((value) => ({
+                        ...value,
+                        target_role: studentRole(studentType, field),
+                      }));
+                    }}
+                    className={chip(studyField === field)}
+                  >
+                    {studyField === field && <Check className="size-3" />}
+                    {field}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-[#5C6660]">
+                Vom căuta: <strong>{direction.target_role}</strong>. Poți
+                schimba oricând.
+              </p>
+            </>
+          ) : (
+            <>
+              <label className="text-sm font-bold">
+                Rolul sau ocupația dorită
+                <Input
+                  required
+                  placeholder="De exemplu: contabil, asistent medical, agent vânzări"
+                  value={direction.target_role}
+                  onChange={(event) =>
+                    setDirection((value) => ({
+                      ...value,
+                      target_role: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {POPULAR_ROLES.map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    aria-pressed={direction.target_role === role}
+                    disabled={busy}
+                    onClick={() =>
+                      setDirection((value) => ({ ...value, target_role: role }))
+                    }
+                    className={chip(direction.target_role === role)}
+                  >
+                    {direction.target_role === role && (
+                      <Check className="size-3" />
+                    )}
+                    {role}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <label className="text-sm font-bold">
             Orașul sau zona în care vrei să lucrezi
             <Input
@@ -253,7 +402,7 @@ export function InterviewPanel({ onReview }) {
             și locația
           </Button3D>
         </form>
-      ) : section === 'skills' ? (
+      ) : section === "skills" ? (
         <div className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4">
           <p className="text-sm text-[#5C6660]">
             Bifează numai competențele pe care le ai. Sugestiile sunt
@@ -272,10 +421,10 @@ export function InterviewPanel({ onReview }) {
                   setSkills((items) =>
                     items.includes(skill)
                       ? items.filter((value) => value !== skill)
-                      : [...items, skill]
+                      : [...items, skill],
                   )
                 }
-                className={`flex min-h-[44px] items-center gap-1 rounded-full border px-3 py-2 text-sm font-semibold ${skills.includes(skill) ? 'border-[#2A7B6F] bg-[#E5F1EE] text-[#1E5C53]' : 'border-[#E4DFD3]'}`}
+                className={`flex min-h-[44px] items-center gap-1 rounded-full border px-3 py-2 text-sm font-semibold ${skills.includes(skill) ? "border-[#2A7B6F] bg-[#E5F1EE] text-[#1E5C53]" : "border-[#E4DFD3]"}`}
               >
                 {skills.includes(skill) && <Check className="size-3" />}
                 {skill}
@@ -340,11 +489,11 @@ export function InterviewPanel({ onReview }) {
             <Textarea
               id="interview-message"
               placeholder={
-                section === 'volunteering'
-                  ? 'De exemplu: am fost voluntar la…, unde m-am ocupat de…'
-                  : section === 'projects'
-                    ? 'Ce ai făcut, care a fost contribuția ta și ce rezultat ai obținut?'
-                    : 'Povestește în cuvintele tale, cu exemple concrete…'
+                section === "volunteering"
+                  ? "De exemplu: am fost voluntar la…, unde m-am ocupat de…"
+                  : section === "projects"
+                    ? "Ce ai făcut, care a fost contribuția ta și ce rezultat ai obținut?"
+                    : "Povestește în cuvintele tale, cu exemple concrete…"
               }
               value={message}
               onChange={(event) => setMessage(event.target.value)}
@@ -361,7 +510,7 @@ export function InterviewPanel({ onReview }) {
               ) : (
                 <Send className="size-5" />
               )}
-              {busy ? 'Procesăm răspunsul…' : 'Salvează răspunsul și continuă'}
+              {busy ? "Procesăm răspunsul…" : "Salvează răspunsul și continuă"}
             </Button3D>
           </form>
         )
@@ -373,20 +522,20 @@ export function InterviewPanel({ onReview }) {
               fullWidth
               variant="surface"
               disabled={busy}
-              onClick={() => saveSection({ action: 'none' })}
+              onClick={() => saveSection({ action: "none" })}
             >
-              {section === 'experience'
-                ? 'Încă nu am experiență profesională'
-                : section === 'projects'
-                  ? 'Nu am proiecte de adăugat'
-                  : 'Nu am făcut voluntariat'}
+              {section === "experience"
+                ? "Încă nu am experiență profesională"
+                : section === "projects"
+                  ? "Nu am proiecte de adăugat"
+                  : "Nu am făcut voluntariat"}
             </Button3D>
           )}
           {progress.can_skip && (
             <button
               className="min-h-[44px] rounded-2xl px-3 text-sm font-semibold text-[#5C6660]"
               disabled={busy}
-              onClick={() => saveSection({ action: 'skip' })}
+              onClick={() => saveSection({ action: "skip" })}
             >
               Prefer să omit această secțiune
             </button>
@@ -415,14 +564,14 @@ export function InterviewPanel({ onReview }) {
             ) : (
               <ArrowRight className="size-5" />
             )}
-            {busy ? 'Creăm CV-ul tău…' : 'Creează CV-ul meu'}
+            {busy ? "Creăm CV-ul tău…" : "Creează CV-ul meu"}
           </Button3D>
           {readyForSearch && (
             <Button3D
               variant="surface"
               fullWidth
               disabled={busy}
-              onClick={() => navigate('/jobs')}
+              onClick={() => navigate("/jobs")}
             >
               Continuă la joburile potrivite
             </Button3D>

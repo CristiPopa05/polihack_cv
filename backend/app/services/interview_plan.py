@@ -183,6 +183,17 @@ def suggested_skills(profile: MasterProfile) -> list[str]:
                 "Documentare tehnică",
             ],
         ),
+        (
+            ("intern", "part-time", "student", "junior"),
+            [
+                "Lucru în echipă",
+                "Comunicare",
+                "Microsoft Office / Google Workspace",
+                "Organizare și punctualitate",
+                "Învățare rapidă",
+                "Limba engleză",
+            ],
+        ),
     ]
     for terms, skills in groups:
         if any(term in text for term in terms):

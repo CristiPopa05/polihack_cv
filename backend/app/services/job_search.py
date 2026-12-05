@@ -8,7 +8,6 @@ import time
 import unicodedata
 from urllib.parse import quote, urlencode, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
-from xml.etree import ElementTree
 
 import httpx
 from bs4 import BeautifulSoup
@@ -167,35 +166,95 @@ def parse_bestjobs(html):
     return listings
 
 
-def parse_ejobs_rss(xml, query):
-    root = ElementTree.fromstring(xml)
-    terms = [term for term in re.findall(r"\w+", normalized(query)) if len(term) > 2]
-    result = []
-    for item in root.findall("./channel/item"):
-        title = item.findtext("title", "")
-        url = item.findtext("link", "")
-        if (
-            urlsplit(url).hostname != "www.ejobs.ro"
-            or "/user/locuri-de-munca/" not in url
+def _nuxt_resolver(data):
+    """Nuxt pages embed state as a flat 'devalue' array of index references."""
+
+    def resolve(index, depth=0):
+        if depth > 12 or not isinstance(index, int) or not 0 <= index < len(data):
+            return None
+        value = data[index]
+        if isinstance(value, dict):
+            return {key: resolve(ref, depth + 1) for key, ref in value.items()}
+        if isinstance(value, list):
+            if value and value[0] in (
+                "Reactive",
+                "ShallowReactive",
+                "Ref",
+                "ShallowRef",
+            ):
+                return resolve(value[1], depth + 1)
+            return [resolve(ref, depth + 1) for ref in value]
+        return value
+
+    return resolve
+
+
+def _in_romania(address):
+    text = normalized(address)
+    return "romania" in text or "remote" in text
+
+
+def parse_ejobs(html):
+    """Results of the public eJobs search page (Romanian jobs only)."""
+    node = BeautifulSoup(html, "html.parser").select_one("#__NUXT_DATA__")
+    if node is None or not node.string:
+        raise ValueError("eJobs search page format changed")
+    data = json.loads(node.string)
+    resolve = _nuxt_resolver(data)
+    listings = []
+    for index, raw in enumerate(data):
+        if not (
+            isinstance(raw, dict) and {"id", "title", "slug", "locations"} <= raw.keys()
         ):
             continue
-        if terms and not any(term in normalized(title) for term in terms):
+        job = resolve(index)
+        if not isinstance(job, dict) or not job.get("id") or not job.get("slug"):
             continue
-        result.append(
-            _listing("ejobs", url, title, published_at=item.findtext("pubDate", ""))
+        addresses = [
+            place.get("address", "")
+            for place in job.get("locations") or []
+            if isinstance(place, dict)
+        ]
+        # eJobs also lists jobs abroad (Germany, Poland…); keep Romania/remote only.
+        if not any(_in_romania(address) for address in addresses):
+            continue
+        company = job.get("company") if isinstance(job.get("company"), dict) else {}
+        location = "; ".join(
+            address.removesuffix(", România") for address in addresses if address
         )
-    return result[:30]
+        listings.append(
+            _listing(
+                "ejobs",
+                f"https://www.ejobs.ro/user/locuri-de-munca/{job['slug']}/{job['id']}",
+                str(job.get("title") or ""),
+                str(company.get("name") or ""),
+                location,
+                published_at=str(job.get("creationDate") or ""),
+                salary=str(job.get("salary") or ""),
+            )
+        )
+    return listings[:40]
+
+
+SHORT_TERMS = {"it", "hr", "qa", "ui", "ux", "pr", "bi"}
 
 
 def rank_job(job, profile, query, location):
     text = normalized(job.title + " " + job.description + " " + job.location)
     matched = [skill for skill in profile.skills if normalized(skill) in text]
+    # Short acronyms (IT, HR, QA…) carry most of the meaning in queries like "Internship IT".
     role_terms = [
-        term for term in re.findall(r"\w+", normalized(query)) if len(term) > 2
+        term
+        for term in re.findall(r"\w+", normalized(query))
+        if len(term) > 2 or term in SHORT_TERMS
     ]
-    role_overlap = sum(term in normalized(job.title) for term in role_terms) / max(
-        1, len(role_terms)
-    )
+    title_words = set(re.findall(r"\w+", normalized(job.title)))
+    role_overlap = sum(
+        (term in title_words)
+        if term in SHORT_TERMS
+        else (term in normalized(job.title))
+        for term in role_terms
+    ) / max(1, len(role_terms))
     # This is explicitly a preliminary relevance estimate, not the AI hiring score.
     score = round(60 * role_overlap + 30 * len(matched) / max(1, len(profile.skills)))
     if location and normalized(location) in normalized(job.location):
@@ -235,16 +294,13 @@ async def search_jobs(
                 if cached and time.monotonic() - cached[0] < 300:
                     items = cached[1]
                 else:
-                    url = (
-                        "https://www.ejobs.ro/rss-listings.xml"
-                        if platform == "ejobs"
-                        else urls[platform]
-                    )
-                    html = await _get(client, url)
+                    html = await _get(client, urls[platform])
                     items = await asyncio.to_thread(
-                        {"hipo": parse_hipo, "bestjobs": parse_bestjobs}.get(
-                            platform, lambda content: parse_ejobs_rss(content, query)
-                        ),
+                        {
+                            "ejobs": parse_ejobs,
+                            "hipo": parse_hipo,
+                            "bestjobs": parse_bestjobs,
+                        }[platform],
                         html,
                     )
                     if len(_CACHE) > 48:
@@ -255,11 +311,19 @@ async def search_jobs(
                     "status": "live",
                     "search_url": urls[platform],
                     "count": len(items),
-                    "message": "Anunțuri din fluxul public recent; detaliile pot necesita deschiderea platformei."
-                    if platform == "ejobs"
-                    else "Anunțuri preluate din pagina publică a platformei.",
+                    "message": "Anunțuri preluate din pagina publică a platformei.",
                 }
-            except (httpx.HTTPError, ValueError, ElementTree.ParseError):
+            except (httpx.HTTPError, ValueError) as exc:
+                if isinstance(
+                    exc, httpx.HTTPStatusError
+                ) and exc.response.status_code in (401, 403, 429):
+                    # The site refuses automated access; we do not get around it.
+                    return [], {
+                        "platform": platform,
+                        "status": "external",
+                        "search_url": urls[platform],
+                        "message": "Platforma nu permite căutarea automată. Deschide căutarea direct pe site.",
+                    }
                 return [], {
                     "platform": platform,
                     "status": "unavailable",
@@ -318,6 +382,18 @@ async def hydrate_job(job: JobListing) -> JobListing:
                                 "description_complete": True,
                             }
                         )
+            sections = soup.select(".jobs-show-main-description__section")
+            if sections:
+                text = "\n\n".join(
+                    section.get_text("\n", strip=True) for section in sections
+                )
+                if len(text) > 120:
+                    return job.model_copy(
+                        update={
+                            "description": text[:20000],
+                            "description_complete": True,
+                        }
+                    )
             content = soup.select_one(
                 ".job-description, #job-description, .job_details, .job-details, [itemprop=description]"
             )
