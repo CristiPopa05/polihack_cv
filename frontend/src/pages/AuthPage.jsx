@@ -16,13 +16,22 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Tabs } from '@/components/ui/tabs';
 import { useApp } from '@/context/AppContext';
+
+const AUTH_MODES = [
+  { value: 'login', label: 'Autentificare' },
+  { value: 'register', label: 'Cont nou' },
+];
 
 export function AuthPage() {
   const { loginUser } = useApp();
   const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState('login');
+  const isRegister = mode === 'register';
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -30,9 +39,13 @@ export function AuthPage() {
     setLoading(true);
     setError('');
     try {
-      await loginUser({ fullName, email, isDemo });
+      await loginUser({ fullName, email, password, isDemo, mode });
       toast.success(
-        isDemo ? 'Ai intrat în modul demo' : 'Profilul local a fost deschis'
+        isDemo
+          ? 'Ai intrat în modul demo'
+          : isRegister
+            ? 'Contul a fost creat'
+            : 'Autentificare reușită'
       );
       navigate('/');
     } catch (err) {
@@ -67,11 +80,17 @@ export function AuthPage() {
                   CV ghidat
                 </Badge>
                 <Badge variant="outline">
-                  <Target className="size-3.5 text-primary-ink" aria-hidden="true" />
+                  <Target
+                    className="size-3.5 text-primary-ink"
+                    aria-hidden="true"
+                  />
                   Scor potrivire
                 </Badge>
                 <Badge variant="outline">
-                  <Zap className="size-3.5 text-primary-ink" aria-hidden="true" />
+                  <Zap
+                    className="size-3.5 text-primary-ink"
+                    aria-hidden="true"
+                  />
                   Adaptare rapidă
                 </Badge>
               </div>
@@ -80,10 +99,15 @@ export function AuthPage() {
 
           <Card>
             <CardContent className="flex flex-col gap-4 pt-5">
-              <div className="rounded-2xl bg-pink-soft px-3.5 py-2.5 text-xs font-medium leading-relaxed text-muted-foreground">
-                Versiune locală pentru testare, fără cont sau parolă. CV-ul se
-                salvează în backend; sesiunea rămâne în acest browser.
-              </div>
+              <Tabs
+                ariaLabel="Mod autentificare"
+                items={AUTH_MODES}
+                value={mode}
+                onValueChange={(nextMode) => {
+                  setMode(nextMode);
+                  setError('');
+                }}
+              />
 
               <form
                 className="flex flex-col gap-3.5"
@@ -92,25 +116,43 @@ export function AuthPage() {
                   start();
                 }}
               >
-                <label className="flex flex-col gap-1.5 text-sm font-bold text-foreground">
-                  Nume complet
-                  <Input
-                    required
-                    autoComplete="name"
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
-                    placeholder="Numele tău"
-                  />
-                </label>
+                {isRegister ? (
+                  <label className="flex flex-col gap-1.5 text-sm font-bold text-foreground">
+                    Nume complet
+                    <Input
+                      required
+                      autoComplete="name"
+                      value={fullName}
+                      onChange={(event) => setFullName(event.target.value)}
+                      placeholder="Numele tău"
+                    />
+                  </label>
+                ) : null}
 
                 <label className="flex flex-col gap-1.5 text-sm font-bold text-foreground">
-                  Email (opțional)
+                  Email
                   <Input
+                    required
                     type="email"
                     autoComplete="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="nume@example.com"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5 text-sm font-bold text-foreground">
+                  Parolă
+                  <Input
+                    required
+                    type="password"
+                    minLength={isRegister ? 6 : undefined}
+                    autoComplete={
+                      isRegister ? 'new-password' : 'current-password'
+                    }
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={isRegister ? 'Minim 6 caractere' : 'Parola ta'}
                   />
                 </label>
 
@@ -130,11 +172,14 @@ export function AuthPage() {
                   fullWidth
                 >
                   {loading ? (
-                    <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+                    <Loader2
+                      className="size-5 animate-spin"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <ArrowRight className="size-5" aria-hidden="true" />
                   )}
-                  Deschide profilul local
+                  {isRegister ? 'Creează contul' : 'Intră în cont'}
                 </Button3D>
               </form>
 
@@ -152,7 +197,10 @@ export function AuthPage() {
                 disabled={loading}
                 onClick={() => start(true)}
               >
-                <PlayCircle className="size-5 text-primary-ink" aria-hidden="true" />
+                <PlayCircle
+                  className="size-5 text-primary-ink"
+                  aria-hidden="true"
+                />
                 Continuă în mod demo
               </Button3D>
             </CardContent>

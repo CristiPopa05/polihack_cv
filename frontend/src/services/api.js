@@ -86,22 +86,45 @@ export async function requestApi(path, options = {}) {
   }
 }
 
-// Backend MVP has no account authentication. These are explicit local sessions,
-// never JWTs or password validation. Only the local session identifier is saved.
-export async function login({ fullName = '', email = '', isDemo = false }) {
+export const TOKEN_KEY = 'jobpilot_token';
+
+// Accounts live in the backend `users` table; the JWT is kept in localStorage.
+export async function login({
+  fullName = '',
+  email = '',
+  password = '',
+  isDemo = false,
+  mode = 'login',
+}) {
   if (isDemo) return { user: { ...DEMO_USER, id: 'demo_user' } };
-  if (!fullName.trim())
-    throw new Error('Completează numele pentru profilul local.');
+  if (!email.trim() || !password)
+    throw new Error('Completează emailul și parola.');
+  if (mode === 'register' && !fullName.trim())
+    throw new Error('Completează numele complet.');
+  const result = await requestApi(`/api/auth/${mode}`, {
+    method: 'POST',
+    body: JSON.stringify(
+      mode === 'register'
+        ? { email: email.trim(), password, full_name: fullName.trim() }
+        : { email: email.trim(), password }
+    ),
+  });
+  try {
+    localStorage.setItem(TOKEN_KEY, result.access_token);
+  } catch {
+    /* Optional storage */
+  }
   return {
     user: {
-      id: `local_${crypto.randomUUID()}`,
-      fullName: fullName.trim(),
-      email: email.trim(),
+      id: result.user.id,
+      fullName: result.user.full_name || result.user.email,
+      email: result.user.email,
       isDemo: false,
     },
   };
 }
-export const register = login;
+export const register = (credentials) =>
+  login({ ...credentials, mode: 'register' });
 
 const userId = (user) => user?.id || 'demo_user';
 const convert = (result, user, fileName) => ({
