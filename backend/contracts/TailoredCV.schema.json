@@ -35,6 +35,11 @@
           },
           "title": "Highlights",
           "type": "array"
+        },
+        "link": {
+          "default": "",
+          "title": "Link",
+          "type": "string"
         }
       },
       "title": "Experience",

@@ -61,11 +61,14 @@ def fake_client(*responses):
     )
 
 
+REWRITTEN = "Dezvoltarea unui API FastAPI folosit de 20 de colegi."
+
+
 def plan():
     return {
-        "target_role_index": 0,
+        "summary": "Experiență practică în dezvoltarea de API-uri cu Python și FastAPI.",
         "skill_indices": [1, 0],
-        "experience_selections": [{"experience_index": 0, "highlight_indices": [0]}],
+        "experiences": [{"experience_index": 0, "highlights": [REWRITTEN]}],
         "match_score": 75,
         "match_reasoning": "Python și FastAPI; senioritatea nu este precizată.",
     }
@@ -118,7 +121,8 @@ def test_end_to_end_and_provider_contract(api):
             "ChatResponse",
             {"agent_reply": "Ce salariu dorești?", "profile": profile().model_dump()},
         ),
-        tool_result("TailorSelection", plan()),
+        tool_result("TailorDraft", plan()),
+        tool_result("GroundingReview", {"supported": True}),
         tool_result(
             "FormSelection",
             {
@@ -144,9 +148,8 @@ def test_end_to_end_and_provider_contract(api):
     result = client.post("/api/tailor-job", json=job().model_dump())
     assert result.status_code == 200
     assert result.json()["matched_skills"] == ["FastAPI", "Python"]
-    assert result.json()["experience"] == [
-        item.model_dump() for item in profile().experience
-    ]
+    expected = profile().experience[0].model_copy(update={"highlights": [REWRITTEN]})
+    assert result.json()["experience"] == [expected.model_dump()]
     assert "Kubernetes" not in result.json()["summary"]
     answers = client.post(
         "/api/answer-questions", json={"questions": ["Salariu?", "Disponibilitate?"]}
@@ -212,17 +215,15 @@ def test_interview_does_not_erase_existing_profile():
 @pytest.mark.parametrize(
     "patch",
     [
-        {"target_role_index": 999},
         {"skill_indices": [999]},
         {"skill_indices": [0, 0]},
+        {"experiences": [{"experience_index": 999, "highlights": ["x"]}]},
+        # Tailoring may never drop a work/project/volunteer entry.
+        {"experiences": []},
         {
-            "experience_selections": [
-                {"experience_index": 999, "highlight_indices": [0]}
-            ]
-        },
-        {
-            "experience_selections": [
-                {"experience_index": 0, "highlight_indices": [999]}
+            "experiences": [
+                {"experience_index": 0, "highlights": ["x"]},
+                {"experience_index": 0, "highlights": ["y"]},
             ]
         },
         {"match_score": 101},
@@ -232,7 +233,7 @@ def test_invalid_cv_output_never_saved(api, patch):
     client, app = api
     app.state.store.update_interview("demo_user", [], profile())
     payload = plan() | patch
-    app.state.ai_client = fake_client(tool_result("TailorSelection", payload))
+    app.state.ai_client = fake_client(tool_result("TailorDraft", payload))
     response = client.post("/api/tailor-job", json=job().model_dump())
     assert response.status_code == 502
     assert app.state.store.get_user("demo_user")["applications"] == {}

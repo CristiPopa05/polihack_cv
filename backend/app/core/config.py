@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     )
     anthropic_api_key: SecretStr = SecretStr("")
     anthropic_model: str = "claude-haiku-5-5"
+    # Stronger model for writing CV text (tailoring, summaries, applications).
+    anthropic_cv_model: str = "claude-sonnet-5-5"
     database_url: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("dev-hackathon-jwt-secret-change-in-prod")
     jwt_expire_minutes: int = Field(default=60 * 24 * 7, gt=0)

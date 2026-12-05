@@ -62,6 +62,73 @@ class SectionHeading(Paragraph):
             self.canv.restoreState()
 
 
+_PERSONAL_HOSTS = ("linkedin.com", "behance.net", "dribbble.com", "medium.com")
+_CODE_HOSTS = ("github.com", "gitlab.com", "bitbucket.org")
+_PERSONAL_LABELS = ("linkedin", "portfolio", "website", "site", "blog", "personal")
+
+
+def _host_and_path(url: str) -> tuple[str, list[str]]:
+    bare = re.sub(r"^[a-z]+://", "", url.strip(), flags=re.IGNORECASE)
+    host, _, path = bare.partition("/")
+    host = host.lower().removeprefix("www.")
+    return host, [part for part in path.split("?")[0].split("/") if part]
+
+
+def is_personal_link(label: str, url: str) -> bool:
+    """Profile links (LinkedIn, GitHub account, portfolio) belong in the header;
+    links to a specific repository, app or demo belong under that project."""
+    host, path = _host_and_path(url)
+    if any(host.endswith(code) for code in _CODE_HOSTS):
+        return len(path) <= 1
+    if any(host.endswith(personal) for personal in _PERSONAL_HOSTS):
+        return True
+    name = label.strip().lower()
+    return any(word in name for word in _PERSONAL_LABELS) and len(path) <= 1
+
+
+def display_url(url: str) -> str:
+    return re.sub(r"^https?://(www\.)?", "", url.strip(), flags=re.IGNORECASE).rstrip(
+        "/"
+    )
+
+
+def _words(value: str) -> set[str]:
+    return {
+        word for word in re.split(r"[^a-z0-9ăâîșțşţ]+", value.lower()) if len(word) > 2
+    }
+
+
+def attach_project_links(experiences: list, links: dict[str, str]) -> tuple[list, list]:
+    """Move non-personal links from the header onto the entry they describe.
+
+    Returns (entries with links, leftover (label, url) pairs without a match).
+    """
+    entries = [item.model_copy() for item in experiences]
+    leftover = []
+    for label, url in links.items():
+        if not url.strip() or is_personal_link(label, url):
+            continue
+        if any(display_url(item.link) == display_url(url) for item in entries):
+            continue
+        _, path = _host_and_path(url)
+        clues = _words(label) | _words(" ".join(path))
+        match = next(
+            (
+                item
+                for item in entries
+                if not item.link.strip()
+                and item.kind == "project"
+                and clues & _words(item.role + " " + item.company)
+            ),
+            None,
+        )
+        if match is None:
+            leftover.append((label, url))
+        else:
+            match.link = url
+    return entries, leftover
+
+
 def create_cv_pdf(
     profile: MasterProfile, tailored: TailoredCV | None = None, template: str = "modern"
 ) -> bytes:
@@ -93,16 +160,6 @@ def create_cv_pdf(
         textColor=ink,
         alignment=align,
         spaceAfter=5,
-        keepWithNext=True,
-    )
-    role = ParagraphStyle(
-        "Role",
-        parent=body,
-        fontSize=12,
-        leading=17,
-        textColor=accent,
-        alignment=align,
-        spaceAfter=9,
         keepWithNext=True,
     )
     contact = ParagraphStyle(
@@ -160,22 +217,25 @@ def create_cv_pdf(
     def heading(value):
         return SectionHeading(escape(value.upper()), section)
 
-    # Identity/contact information is ordinary body text, emitted first.
-    story = [p(profile.full_name or "Profil profesional", title)]
-    headline = tailored.headline if tailored else ", ".join(profile.target_roles)
-    if headline:
-        story.append(p(headline, role))
-    contact_values = [("Email", profile.email), ("Telefon", profile.phone)]
-    contact_line = "   |   ".join(
-        f"{label}: {value}" for label, value in contact_values if value.strip()
-    )
-    if contact_line:
-        story.append(p(contact_line, contact))
-    if profile.location_preference.strip():
-        story.append(p(f"Locație: {profile.location_preference}", contact))
-    for label, value in profile.links.items():
-        if value.strip():
-            story.append(p(f"{label}: {value}", contact))
+    def link(url, label=None):
+        href = url if re.match(r"^https?://", url, re.IGNORECASE) else "https://" + url
+        return f'<a href="{escape(href)}" color="#344F6C">{escape(label or display_url(url))}</a>'
+
+    # Header: only the name, then one contact line. No role/title under the name;
+    # project links never go here (they are printed under their project).
+    story = [p(profile.full_name or "Curriculum vitae", title)]
+    contact_parts = [
+        escape(clean(value))
+        for value in [profile.email, profile.phone, profile.location_preference]
+        if value.strip()
+    ]
+    contact_parts += [
+        link(url)
+        for label, url in profile.links.items()
+        if url.strip() and is_personal_link(label, url)
+    ]
+    if contact_parts:
+        story.append(Paragraph("   |   ".join(contact_parts), contact))
     story += [
         Spacer(1, 4 * mm),
         HRFlowable(width="100%", thickness=1.5 if modern else 0.6, color=accent),
@@ -185,7 +245,9 @@ def create_cv_pdf(
     if summary.strip():
         story += [heading("Profil profesional"), p(summary)]
 
-    experiences = tailored.experience if tailored else profile.experience
+    experiences, loose_links = attach_project_links(
+        tailored.experience if tailored else profile.experience, profile.links
+    )
 
     def recent(item):
         if any(
@@ -205,7 +267,8 @@ def create_cv_pdf(
             key=recent,
             reverse=True,
         )
-        if not items:
+        extra = loose_links if kind == "project" else []
+        if not items and not extra:
             continue
         story.append(heading(label))
         for item in items:
@@ -218,6 +281,8 @@ def create_cv_pdf(
             )
             if details:
                 blocks.append(p(details, metadata))
+            if item.link.strip():
+                blocks.append(Paragraph(link(item.link), metadata))
             for highlight in item.highlights:
                 note = re.match(
                     r"(?:site[- ]ul\s+nu\s+a\s+fost\s+programat|nu\s+am\s+programat|(?:notă|nota|clarificare)\s*:)",
@@ -230,6 +295,10 @@ def create_cv_pdf(
                 # Normal entries move as a unit. Exceptionally long entries can
                 # still split through ReportLab's KeepTogether fallback.
                 story += [KeepTogether(blocks), Spacer(1, 5)]
+        for link_label, url in extra:
+            story.append(
+                Paragraph(f"{escape(clean(link_label))}: {link(url)}", metadata)
+            )
 
     # Empty sections and generic first-job filler are deliberately omitted.
     # The candidate's own summary explains their direction when relevant.

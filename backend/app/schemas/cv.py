@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 UserID = Annotated[
@@ -20,6 +20,20 @@ class Experience(Schema):
     company: str = ""
     period: str = ""
     highlights: list[str] = Field(default_factory=list)
+    # URL that belongs to this entry (repository, demo, publication), shown under it.
+    link: str = ""
+
+    @model_validator(mode="after")
+    def _move_link_bullet(self):
+        """Older profiles stored a project link as a "Link: ..." bullet."""
+        bullets = [
+            text for text in self.highlights if text.strip().lower().startswith("link:")
+        ]
+        if bullets:
+            self.highlights = [text for text in self.highlights if text not in bullets]
+            if not self.link.strip():
+                self.link = bullets[0].split(":", 1)[1].strip()
+        return self
 
 
 class MasterProfile(Schema):

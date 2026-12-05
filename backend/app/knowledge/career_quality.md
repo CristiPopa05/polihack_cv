@@ -79,3 +79,25 @@ or impact. Application messages usually have 3-4 paragraphs and 170-240 words,
 with one or two concrete examples linked to the job. Interview replies can include
 a brief acknowledgment followed by the single active question. Never force word
 counts on sparse profiles, repeat the same point or add unsupported facts.
+
+Tailoring a CV to a job (what strong real-world CVs do):
+- Keep EVERY work, project and volunteering entry. Tailoring changes emphasis and
+  wording, never removes the candidate's evidence. Projects and volunteering are
+  real experience, especially for students: present them like jobs (role,
+  organization/project, period, concrete bullets).
+- Read the job's responsibilities and requirements, then, for each entry, put the
+  bullet most relevant to that job first and phrase it with the job's vocabulary
+  when (and only when) the source shows the same activity. Example: source "am
+  raspuns la mesajele clientilor pe Instagram" + job asking for "customer support"
+  -> "Suport pentru clienți prin mesajele Instagram ale magazinului." Never add a
+  tool, method or result that the source does not contain.
+- Each bullet starts with a strong action noun or verb, states the task, its
+  object/audience and the context or result present in the source. 2-4 bullets per
+  entry when the source has that many facts; one clear bullet is better than
+  padding.
+- The summary is written for THIS job: 3-4 sentences connecting the candidate's
+  most relevant experience, projects/studies and confirmed skills to what the job
+  asks for. It sounds like a person, not a keyword list, and never claims missing
+  requirements.
+- Skills: order the confirmed skills so the ones the job asks for come first;
+  never add skills the candidate has not confirmed.

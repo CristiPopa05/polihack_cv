@@ -94,18 +94,28 @@ def test_text_import_and_job_tailoring_share_profile(api, monkeypatch):
     assert options["tools"][0]["input_schema"] == MasterProfile.model_json_schema()
     assert "Ana Popescu" in options["messages"][0]["content"]
     plan = {
-        "target_role_index": 0,
+        "summary": "Experiență în dezvoltarea unui API Python.",
         "skill_indices": [0, 1],
-        "experience_selections": [{"experience_index": 0, "highlight_indices": [0]}],
+        "experiences": [
+            {
+                "experience_index": 0,
+                "highlights": candidate().experience[0].highlights,
+            }
+        ],
         "match_score": 70,
         "match_reasoning": "Python and FastAPI match.",
     }
-    ai.messages.create.return_value = SimpleNamespace(
-        stop_reason="tool_use",
-        content=[
-            SimpleNamespace(type="tool_use", name="submit_tailorselection", input=plan)
-        ],
-    )
+
+    def submit(name, payload):
+        return SimpleNamespace(
+            stop_reason="tool_use",
+            content=[SimpleNamespace(type="tool_use", name=name, input=payload)],
+        )
+
+    ai.messages.create.side_effect = [
+        submit("submit_tailordraft", plan),
+        submit("submit_groundingreview", {"supported": True}),
+    ]
     cv = client.post(
         "/api/tailor-job",
         json={

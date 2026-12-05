@@ -59,8 +59,8 @@ export function toMasterProfile(cv) {
         highlights: [
           ...lines(item.description),
           ...(clean(item.tech) ? [`Tehnologii: ${clean(item.tech)}`] : []),
-          ...(clean(item.link) ? [`Link: ${clean(item.link)}`] : []),
         ],
+        link: clean(item.link),
       })),
     ],
     education: (cv.education || [])
@@ -149,6 +149,7 @@ export function fromMasterProfile(
             .find((text) => text.startsWith('Tehnologii: '))
             ?.slice(12) || '',
         link:
+          item.link ||
           item.highlights.find((text) => text.startsWith('Link: '))?.slice(6) ||
           '',
       })),

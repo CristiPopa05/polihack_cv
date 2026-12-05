@@ -67,6 +67,20 @@ def _docx_text(data: bytes) -> str:
     return "\n".join(parts)
 
 
+def _pdf_link_targets(reader) -> list[str]:
+    found = []
+    for page in reader.pages:
+        for annotation in page.get("/Annots") or []:
+            try:
+                action = annotation.get_object().get("/A") or {}
+                uri = str(action.get("/URI") or "").strip()
+            except Exception:
+                continue
+            if uri.startswith(("http://", "https://")) and uri not in found:
+                found.append(uri)
+    return found[:30]
+
+
 def extract_cv_text(filename: str, data: bytes) -> tuple[str, str]:
     """Returns readable text and source type; never uses filenames as disk paths."""
     suffix = PurePosixPath(filename.replace("\\", "/")).suffix.lower()
@@ -108,6 +122,11 @@ def extract_cv_text(filename: str, data: bytes) -> tuple[str, str]:
                     )
                 parts.append(part)
             text = "\n".join(parts)
+            links = _pdf_link_targets(reader)
+            if links:
+                # Hyperlinks hidden behind words ("GitHub", "Demo") are not in the
+                # extracted text; list them so the parser can attach each one.
+                text += "\n\nLinkuri din document:\n" + "\n".join(links)
     except CVImportError:
         raise
     except Exception as exc:
@@ -139,7 +158,11 @@ async def parse_cv_text(
                     "Projects, freelance work and academic work belong in experience; leave unknown "
                     "company/period empty. Set kind=project for personal/academic projects, kind=work for employment, "
                     "and kind=volunteer for volunteering; preserve the organization and period. "
-                    "Preserve explicitly written summary and profile links when present. Leave unknown "
+                    "Preserve an explicitly written summary. Links: put ONLY personal profile links in "
+                    "links (keys like LinkedIn, GitHub, Portfolio, Website; a GitHub link counts as a profile "
+                    "only when it is the account page, e.g. github.com/name). Every link that belongs to a "
+                    "specific project, app, repository, demo, publication or organization goes in that "
+                    "experience entry's link field, never in links. Leave unknown "
                     "company/period empty. Preserve education as factual strings. Do not infer skills, "
                     "salary, location preferences or desired roles from past employers, residence or "
                     "past job titles. Populate target_roles only for explicitly stated desired roles. "
