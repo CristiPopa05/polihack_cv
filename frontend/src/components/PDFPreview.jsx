@@ -72,10 +72,10 @@ export function PDFPreview({ jobId = '', refreshKey = '' }) {
     <section className="flex flex-col gap-3" aria-label="Previzualizare CV PDF">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-display font-bold">
-          <FileText className="size-5 text-[#2A7B6F]" />
+          <FileText className="size-5 text-primary" />
           {jobId ? 'CV adaptat pentru job' : 'CV-ul tău în PDF'}
         </h2>
-        <span className="text-xs text-[#5C6660]">{pages || '…'} pag.</span>
+        <span className="text-xs text-muted-foreground">{pages || '…'} pag.</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {[
@@ -87,13 +87,13 @@ export function PDFPreview({ jobId = '', refreshKey = '' }) {
             type="button"
             aria-pressed={template === value}
             onClick={() => setTemplate(value)}
-            className={`min-h-[48px] rounded-2xl border-2 px-3 py-2 text-sm font-bold ${template === value ? 'border-[#2A7B6F] bg-[#E5F1EE] text-[#1E5C53]' : 'border-[#E4DFD3] bg-[#FAF8F4]'}`}
+            className={`min-h-[48px] rounded-2xl border-2 px-3 py-2 text-sm font-bold ${template === value ? 'border-primary bg-pink-soft text-primary-ink' : 'border-border bg-card'}`}
           >
             {label}
           </button>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#ECE7DC] px-2 py-1 text-sm">
+      <div className="flex items-center justify-between gap-2 rounded-2xl bg-muted px-2 py-1 text-sm">
         <button
           type="button"
           aria-label="Micșorează PDF-ul"
@@ -125,7 +125,7 @@ export function PDFPreview({ jobId = '', refreshKey = '' }) {
       {busy && (
         <p
           role="status"
-          className="flex items-center gap-2 text-sm text-[#5C6660]"
+          className="flex items-center gap-2 text-sm text-muted-foreground"
         >
           <Loader2 className="size-4 animate-spin" />
           Pregătim previzualizarea PDF…
@@ -134,23 +134,23 @@ export function PDFPreview({ jobId = '', refreshKey = '' }) {
       {error && (
         <p
           role="alert"
-          className="rounded-2xl bg-[#FBECEB] p-3 text-sm text-[#B7433C]"
+          className="rounded-2xl bg-destructive-soft p-3 text-sm text-destructive"
         >
           {error}
         </p>
       )}
       <div
         ref={host}
-        className="flex min-h-[150px] min-w-0 flex-col gap-4 overflow-auto rounded-2xl border border-[#E4DFD3] bg-[#EAE5D9] p-2"
+        className="flex min-h-[150px] min-w-0 flex-col gap-4 overflow-auto rounded-2xl border border-border bg-muted p-2"
       />
       {pages > 8 && (
-        <p className="text-xs text-[#5C6660]">
+        <p className="text-xs text-muted-foreground">
           Primele 8 pagini sunt afișate aici. Descarcă documentul pentru toate
           paginile.
         </p>
       )}
       <a
-        className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border-b-4 border-[#1E5C53] bg-[#2A7B6F] px-4 py-3 font-bold text-[#FAF8F4]"
+        className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border-b-4 border-teal-edge bg-primary px-4 py-3 font-bold text-primary-foreground"
         href={pdfDownloadUrl(user, { jobId, template })}
         download
       >

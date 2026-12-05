@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider, useApp } from '@/context/AppContext';
+import { Toaster } from '@/components/ui/sonner';
 import { AuthPage } from '@/pages/AuthPage';
+import { MapPage } from '@/pages/MapPage';
 import { CVHubPage } from '@/pages/CVHubPage';
 import { JobsPage } from '@/pages/JobsPage';
 import { TailorPage } from '@/pages/TailorPage';
@@ -21,7 +23,15 @@ function AppRoutes() {
     <Routes>
       <Route
         path="/auth"
-        element={user ? <Navigate to="/cv" replace /> : <AuthPage />}
+        element={user ? <Navigate to="/" replace /> : <AuthPage />}
+      />
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <MapPage />
+          </ProtectedRoute>
+        }
       />
       <Route
         path="/cv"
@@ -55,7 +65,10 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route path="*" element={<Navigate to={user ? '/cv' : '/auth'} replace />} />
+      <Route
+        path="*"
+        element={<Navigate to={user ? '/' : '/auth'} replace />}
+      />
     </Routes>
   );
 }
@@ -65,6 +78,7 @@ export default function App() {
     <AppProvider>
       <BrowserRouter>
         <AppRoutes />
+        <Toaster />
       </BrowserRouter>
     </AppProvider>
   );

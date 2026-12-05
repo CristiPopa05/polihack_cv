@@ -84,24 +84,24 @@ export function JobsPage() {
     (job) => platform === 'all' || job.platform === platform
   );
   return (
-    <MobileShell>
+    <MobileShell title="Joburi potrivite" step={2}>
       <div
         className={`flex flex-col gap-4 ${selectedJobIds.length ? 'pb-28' : ''}`}
       >
         <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#2A7B6F]">
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-primary">
             Piața muncii din România
           </p>
           <h1 className="font-display text-2xl font-extrabold">
             Următorul pas pentru tine
           </h1>
-          <p className="mt-2 text-base text-[#5C6660]">
+          <p className="mt-2 text-base text-muted-foreground">
             Anunțuri reale, căutate după rolul și preferințele tale. Din orice
             domeniu, nu doar IT.
           </p>
         </div>
         {!readyForSearch ? (
-          <div className="rounded-3xl bg-[#E5F1EE] p-5">
+          <div className="rounded-3xl bg-pink-soft p-5">
             <p className="mb-4">
               Spune-i întâi agentului ce muncă îți dorești și unde ai vrea să
               lucrezi.
@@ -114,7 +114,7 @@ export function JobsPage() {
           <>
             <form
               onSubmit={search}
-              className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4"
+              className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4"
             >
               <label className="text-sm font-bold">
                 Rol sau ocupație
@@ -151,13 +151,13 @@ export function JobsPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   title={source.message}
-                  className="flex min-h-[68px] flex-col justify-center rounded-2xl border border-[#E4DFD3] bg-[#FAF8F4] px-3 py-2"
+                  className="flex min-h-[68px] flex-col justify-center rounded-2xl border border-border bg-card px-3 py-2"
                 >
                   <span className="flex items-center justify-between text-sm font-bold">
                     {LABELS[source.platform]}
                     <ArrowUpRight className="size-4" />
                   </span>
-                  <span className="mt-1 text-xs text-[#5C6660]">
+                  <span className="mt-1 text-xs text-muted-foreground">
                     {source.status === 'live'
                       ? `${source.count} anunțuri preluate`
                       : 'Caută direct pe platformă'}
@@ -166,7 +166,7 @@ export function JobsPage() {
               ))}
             </div>
             {sources.length > 0 && (
-              <p className="text-xs leading-relaxed text-[#5C6660]">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Scorul din listă estimează relevanța, nu șansa de angajare.
                 RSS-ul eJobs oferă anunțuri recente, uneori fără toate
                 detaliile; LinkedIn se deschide pe platformă. Locația se
@@ -176,7 +176,7 @@ export function JobsPage() {
             {localError && (
               <p
                 role="alert"
-                className="rounded-2xl bg-[#FBECEB] p-3 text-sm text-[#B7433C]"
+                className="rounded-2xl bg-destructive-soft p-3 text-sm text-destructive"
               >
                 {localError}
               </p>
@@ -191,18 +191,18 @@ export function JobsPage() {
                 <button
                   key={value}
                   onClick={() => setPlatform(value)}
-                  className={`min-h-[44px] rounded-full border px-4 text-sm font-bold ${platform === value ? 'border-[#2A7B6F] bg-[#E5F1EE] text-[#1E5C53]' : 'border-[#E4DFD3]'}`}
+                  className={`min-h-[44px] rounded-full border px-4 text-sm font-bold ${platform === value ? 'border-primary bg-pink-soft text-primary-ink' : 'border-border'}`}
                 >
                   {label}
                 </button>
               ))}
             </div>
             {!jobsLoading && jobsLoaded && !visible.length && (
-              <div className="rounded-3xl border border-[#E4DFD3] p-5">
+              <div className="rounded-3xl border border-border p-5">
                 <p className="font-bold">
                   Nu avem încă rezultate pentru această căutare.
                 </p>
-                <p className="mt-2 text-sm text-[#5C6660]">
+                <p className="mt-2 text-sm text-muted-foreground">
                   Încearcă denumirea uzuală a ocupației sau deschide căutarea pe
                   platformele de mai sus. Nu înlocuim rezultatele lipsă cu
                   anunțuri fictive.
@@ -212,11 +212,11 @@ export function JobsPage() {
             {visible.map((job) => (
               <article
                 key={job.id}
-                className={`flex flex-col gap-3 rounded-3xl border-2 bg-[#FAF8F4] p-4 ${selectedJobIds.includes(job.id) ? 'border-[#2A7B6F]' : 'border-[#E4DFD3]'}`}
+                className={`flex flex-col gap-3 rounded-3xl border-2 bg-card p-4 ${selectedJobIds.includes(job.id) ? 'border-primary' : 'border-border'}`}
               >
                 <div className="flex items-center justify-between">
-                  <Badge variant="blue">{LABELS[job.platform]}</Badge>
-                  <span className="text-xs font-bold text-[#5C6660]">
+                  <Badge variant="soft">{LABELS[job.platform]}</Badge>
+                  <span className="text-xs font-bold text-muted-foreground">
                     {job.matchScore}% relevanță
                   </span>
                 </div>
@@ -224,11 +224,11 @@ export function JobsPage() {
                   <h2 className="font-display text-lg font-extrabold leading-snug">
                     {job.title}
                   </h2>
-                  <p className="mt-1 text-sm font-semibold text-[#2A7B6F]">
+                  <p className="mt-1 text-sm font-semibold text-primary">
                     {job.company}
                   </p>
                   {job.location && (
-                    <p className="mt-1 flex items-center gap-1 text-sm text-[#5C6660]">
+                    <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
                       <MapPin className="size-4" />
                       {job.location}
                     </p>
@@ -236,7 +236,7 @@ export function JobsPage() {
                 </div>
                 <div className="flex gap-2">
                   <Button3D
-                    variant="surface"
+                    variant="secondary"
                     size="sm"
                     disabled={Boolean(opening)}
                     onClick={() => open(job)}
@@ -248,7 +248,7 @@ export function JobsPage() {
                   </Button3D>
                   <Button3D
                     variant={
-                      selectedJobIds.includes(job.id) ? 'primary' : 'surface'
+                      selectedJobIds.includes(job.id) ? 'primary' : 'secondary'
                     }
                     size="sm"
                     disabled={Boolean(opening) || tailoringLoading}
@@ -274,7 +274,7 @@ export function JobsPage() {
         )}
         {selectedJobIds.length > 0 && (
           <div className="fixed bottom-[78px] left-1/2 z-30 w-full max-w-md -translate-x-1/2 px-4">
-            <div className="rounded-3xl border border-[#2A7B6F] bg-[#FAF8F4] p-3 shadow-lg">
+            <div className="rounded-3xl border border-primary bg-card p-3 shadow-lg">
               <Button3D
                 fullWidth
                 disabled={tailoringLoading}
@@ -303,7 +303,7 @@ export function JobsPage() {
                   'Platforma publică doar titlul în fluxul accesibil. Deschide anunțul original pentru detalii.'}
               </p>
               {!details.descriptionComplete && (
-                <p className="rounded-2xl bg-[#FCF4E3] p-3 text-sm text-[#9A6A15]">
+                <p className="rounded-2xl bg-warning-soft p-3 text-sm text-warning">
                   Nu avem descrierea completă. Nu generăm un CV presupunând
                   cerințele jobului.
                 </p>
@@ -312,7 +312,7 @@ export function JobsPage() {
                 href={details.applyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#E4DFD3] bg-[#E5F1EE] px-4 font-bold text-[#1E5C53]"
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-border bg-pink-soft px-4 font-bold text-primary-ink"
               >
                 Deschide anunțul original
                 <ArrowUpRight className="size-4" />

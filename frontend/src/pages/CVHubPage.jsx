@@ -77,13 +77,13 @@ export function CVHubPage() {
     setEditing(true);
   };
   return (
-    <MobileShell>
+    <MobileShell title="CV-ul tău" step={1}>
       <div className="flex flex-col gap-5">
         <CVProgress />
         <div
           role="tablist"
           aria-label="Profil și CV"
-          className="grid grid-cols-3 gap-1 rounded-2xl bg-[#ECE7DC] p-1"
+          className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1"
         >
           {[
             ["chat", "Discuție", MessageCircle],
@@ -97,7 +97,7 @@ export function CVHubPage() {
               aria-selected={tab === value}
               disabled={busy}
               onClick={() => setTab(value)}
-              className={`flex min-h-[48px] items-center justify-center gap-1 rounded-xl px-2 text-sm font-bold ${tab === value ? "bg-[#FAF8F4] text-[#1E5C53] shadow-sm" : "text-[#5C6660]"}`}
+              className={`flex min-h-[48px] items-center justify-center gap-1 rounded-xl px-2 text-sm font-bold ${tab === value ? "bg-card text-primary-ink shadow-sm" : "text-muted-foreground"}`}
             >
               <Icon className="size-4" />
               {label}
@@ -111,19 +111,19 @@ export function CVHubPage() {
               <h1 className="font-display text-2xl font-extrabold">
                 Pornim de la CV-ul tău
               </h1>
-              <p className="mt-2 text-base text-[#5C6660]">
+              <p className="mt-2 text-base text-muted-foreground">
                 Îl citim, păstrăm experiența reală și îți punem doar întrebările
                 care ne ajută să înțelegem următorul pas.
               </p>
             </div>
-            <label className="flex min-h-[130px] cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-[#2A7B6F]/40 bg-[#E5F1EE]/50 p-5 text-center font-bold">
+            <label className="flex min-h-[130px] cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-primary/40 bg-pink-soft/50 p-5 text-center font-bold">
               {busy ? (
                 <Loader2
-                  className="size-8 animate-spin text-[#2A7B6F]"
+                  className="size-8 animate-spin text-primary"
                   aria-hidden="true"
                 />
               ) : (
-                <FileUp className="size-8 text-[#2A7B6F]" />
+                <FileUp className="size-8 text-primary" />
               )}
               <span role="status" aria-live="polite">
                 {busy
@@ -138,7 +138,7 @@ export function CVHubPage() {
                 onChange={upload}
                 className="w-full max-w-[240px] text-sm"
               />
-              <span className="text-xs font-normal text-[#5C6660]">
+              <span className="text-xs font-normal text-muted-foreground">
                 Maximum 5 MiB. PDF-urile scanate au nevoie de text recunoscut.
               </span>
             </label>
@@ -166,7 +166,7 @@ export function CVHubPage() {
               Importă și continuă discuția
             </Button3D>
             {busy && (
-              <p role="status" className="text-sm text-[#5C6660]">
+              <p role="status" className="text-sm text-muted-foreground">
                 Extragem datele și pregătim o întrebare pe baza CV-ului tău…
               </p>
             )}
@@ -178,14 +178,14 @@ export function CVHubPage() {
               <h1 className="font-display text-2xl font-extrabold">
                 Un CV care te reprezintă
               </h1>
-              <p className="mt-2 text-base text-[#5C6660]">
+              <p className="mt-2 text-base text-muted-foreground">
                 Alege template-ul și verifică documentul real. Pentru fiecare
                 job, agentul creează o versiune separată.
               </p>
             </div>
             {masterCV && (
               <button
-                className="flex min-h-[44px] items-center gap-2 self-end rounded-xl px-3 text-sm font-bold text-[#2A7B6F]"
+                className="flex min-h-[44px] items-center gap-2 self-end rounded-xl px-3 text-sm font-bold text-primary"
                 onClick={edit}
               >
                 <Pencil className="size-4" />
@@ -193,7 +193,7 @@ export function CVHubPage() {
               </button>
             )}
             {editing && draft && (
-              <div className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4">
+              <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
                 {[
                   ["fullName", "Nume complet"],
                   ["email", "Email"],
@@ -215,7 +215,7 @@ export function CVHubPage() {
                     />
                   </label>
                 ))}
-                <p className="text-xs text-[#5C6660]">
+                <p className="text-xs text-muted-foreground">
                   Pentru experiență, calificări sau schimbarea direcției
                   profesionale, spune-i agentului ce vrei să corectezi.
                 </p>
@@ -239,7 +239,7 @@ export function CVHubPage() {
               Găsește joburi potrivite
             </Button3D>
             {!readyForSearch && (
-              <p className="text-sm text-[#5C6660]">
+              <p className="text-sm text-muted-foreground">
                 Continuă discuția: clarificăm întâi rolul dorit, experiența și
                 locația.
               </p>

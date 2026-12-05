@@ -121,11 +121,15 @@ async function mockCareer(page, badFile = false) {
 }
 async function start(page) {
   await page.goto("/auth");
-  await page.getByRole("button", { name: "Cont nou", exact: true }).click();
+  await page.getByRole("tab", { name: "Cont nou", exact: true }).click();
   await page.getByLabel("Nume complet", { exact: true }).fill("Ana");
   await page.getByLabel("Email", { exact: true }).fill("ana@example.com");
   await page.getByLabel("Parolă", { exact: true }).fill("secret123");
-  await page.getByRole("button", { name: "Creează contul și începe" }).click();
+  await page
+    .getByRole("button", { name: "Creează contul", exact: true })
+    .click();
+  // After login the journey map opens; step 1 is the CV.
+  await page.getByRole("link", { name: "Pasul 1: CV", exact: true }).click();
 }
 test("structured sections show real progress and require skill confirmation", async ({
   page,

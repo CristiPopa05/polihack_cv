@@ -68,22 +68,22 @@ export function ApplyPage() {
     }
   };
   return (
-    <MobileShell>
+    <MobileShell title="Aplicări" step={4}>
       <div className="flex flex-col gap-4">
         <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#2A7B6F]">
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-primary">
             Candidatura ta, în cuvintele tale
           </p>
           <h1 className="font-display text-2xl font-extrabold">
             Pregătită să te reprezinte
           </h1>
-          <p className="mt-2 text-base text-[#5C6660]">
+          <p className="mt-2 text-base text-muted-foreground">
             CV-ul și mesajul pornesc din experiența ta și din felul în care ai
             vorbit cu agentul. Citește-le înainte de a le trimite.
           </p>
         </div>
         {!applicationHistory.length && (
-          <div className="rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-5">
+          <div className="rounded-3xl border border-border bg-card p-5">
             <p className="mb-4">
               Când alegi un job, pregătim aici CV-ul adaptat și candidatura
               pentru acel angajator.
@@ -94,32 +94,32 @@ export function ApplyPage() {
           </div>
         )}
         {clipboardError && (
-          <p role="alert" className="rounded-2xl bg-[#FCF4E3] p-3 text-sm">
+          <p role="alert" className="rounded-2xl bg-warning-soft p-3 text-sm">
             {clipboardError}
           </p>
         )}
         {applicationHistory.map((item) => (
           <article
             key={item.jobId}
-            className="flex flex-col gap-4 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4"
+            className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <Badge variant={item.status === 'applied' ? 'default' : 'blue'}>
+              <Badge variant={item.status === 'applied' ? 'solid' : 'default'}>
                 {LABELS[item.status] || 'Pregătită'}
               </Badge>
-              <span className="text-xs text-[#5C6660]">{item.platform}</span>
+              <span className="text-xs text-muted-foreground">{item.platform}</span>
             </div>
             <div>
               <h2 className="font-display text-lg font-extrabold">
                 {item.jobTitle}
               </h2>
-              <p className="text-sm font-semibold text-[#2A7B6F]">
+              <p className="text-sm font-semibold text-primary">
                 {item.company}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
-                className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#E4DFD3] px-3 text-sm font-bold"
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-border px-3 text-sm font-bold"
                 onClick={() =>
                   setViewPdf((value) =>
                     value === item.jobId ? '' : item.jobId
@@ -130,7 +130,7 @@ export function ApplyPage() {
                 Vezi CV-ul
               </button>
               <a
-                className="flex min-h-[48px] items-center justify-center rounded-2xl border border-[#E4DFD3] px-3 text-sm font-bold"
+                className="flex min-h-[48px] items-center justify-center rounded-2xl border border-border px-3 text-sm font-bold"
                 href={pdfDownloadUrl(user, { jobId: item.jobId })}
                 download
               >
@@ -143,13 +143,13 @@ export function ApplyPage() {
               </Suspense>
             )}
             {item.message ? (
-              <div className="flex flex-col gap-3 rounded-2xl bg-[#F5F2EB] p-4">
+              <div className="flex flex-col gap-3 rounded-2xl bg-surface-subtle p-4">
                 <h3 className="font-bold">{item.subject}</h3>
                 <p className="select-text whitespace-pre-wrap text-base leading-relaxed">
                   {item.message}
                 </p>
                 <button
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#E4DFD3] px-3 text-sm font-bold"
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-bold"
                   onClick={() => copy(item)}
                 >
                   {copied === item.jobId ? (
@@ -163,7 +163,7 @@ export function ApplyPage() {
             ) : (
               <Button3D
                 fullWidth
-                variant="lavender"
+                variant="soft"
                 disabled={Boolean(busy)}
                 onClick={() => prepare(item.jobId)}
               >
@@ -177,7 +177,7 @@ export function ApplyPage() {
             )}
             {item.applyUrl && (
               <a
-                className="flex min-h-[50px] items-center justify-center gap-2 rounded-2xl border-b-4 border-[#C45D25] bg-[#E87A3E] px-4 py-3 font-bold text-[#FAF8F4]"
+                className="flex min-h-[50px] items-center justify-center gap-2 rounded-2xl border-b-4 border-pink-edge bg-warning px-4 py-3 font-bold text-primary-foreground"
                 href={item.applyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -186,7 +186,7 @@ export function ApplyPage() {
                 <ArrowUpRight className="size-5" />
               </a>
             )}
-            <p className="text-xs leading-relaxed text-[#5C6660]">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               Transmiterea finală se face pe platforma angajatorului. Statusul
               se schimbă doar când confirmi tu că ai aplicat.
             </p>
@@ -197,7 +197,7 @@ export function ApplyPage() {
                 value={item.status}
                 disabled={Boolean(busy)}
                 onChange={(event) => mark(item.jobId, event.target.value)}
-                className="min-h-[48px] rounded-2xl border border-[#E4DFD3] bg-[#F5F2EB] px-3 text-base"
+                className="min-h-[48px] rounded-2xl border border-border bg-surface-subtle px-3 text-base"
               >
                 {Object.entries(LABELS).map(([value, label]) => (
                   <option key={value} value={value}>

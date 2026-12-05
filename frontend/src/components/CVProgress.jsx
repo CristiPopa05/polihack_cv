@@ -6,11 +6,11 @@ export function CVProgress() {
   return (
     <section
       aria-label="Progresul CV-ului"
-      className="sticky top-[64px] z-20 rounded-3xl border border-[#E4DFD3] bg-[#F5F2EB] p-4 shadow-sm"
+      className="sticky top-[64px] z-20 rounded-3xl border border-border bg-surface-subtle p-4 shadow-sm"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="font-display text-sm font-extrabold">Datele CV-ului</p>
-        <span className="font-display text-lg font-extrabold text-[#2A7B6F]">
+        <span className="font-display text-lg font-extrabold text-primary">
           {progress.percent}%
         </span>
       </div>
@@ -21,14 +21,14 @@ export function CVProgress() {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuetext={`${progress.completed} din ${progress.total} secțiuni confirmate`}
-        className="h-2.5 overflow-hidden rounded-full bg-[#E4DFD3]"
+        className="h-2.5 overflow-hidden rounded-full bg-border"
       >
         <div
-          className="h-full rounded-full bg-[#2A7B6F] transition-all duration-300"
+          className="h-full rounded-full bg-primary transition-all duration-300"
           style={{ width: `${progress.percent}%` }}
         />
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#5C6660]">
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           {progress.completed}/{progress.total} secțiuni confirmate
         </span>
@@ -39,7 +39,7 @@ export function CVProgress() {
         </span>
       </div>
       <details className="mt-1">
-        <summary className="flex min-h-[38px] cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-[#2A7B6F]">
+        <summary className="flex min-h-[38px] cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-primary">
           <span>
             {progress.current_section
               ? `Acum: ${progress.current_label}`
@@ -51,15 +51,15 @@ export function CVProgress() {
           {progress.steps.map((step) => (
             <li key={step.key} className="flex items-start gap-2 py-1">
               {step.status === 'completed' ? (
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#2A7B6F]" />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
               ) : (
                 <Circle
-                  className={`mt-0.5 size-4 shrink-0 ${step.status === 'current' ? 'text-[#E87A3E]' : 'text-[#A4A095]'}`}
+                  className={`mt-0.5 size-4 shrink-0 ${step.status === 'current' ? 'text-warning' : 'text-muted-foreground'}`}
                 />
               )}
               <div>
                 <p className="text-xs font-bold">{step.label}</p>
-                <p className="text-xs text-[#5C6660]">{step.description}</p>
+                <p className="text-xs text-muted-foreground">{step.description}</p>
               </div>
             </li>
           ))}

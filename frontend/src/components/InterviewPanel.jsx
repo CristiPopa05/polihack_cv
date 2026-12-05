@@ -48,7 +48,7 @@ const FIELD_KEYWORDS = {
 const studentRole = (type, field) =>
   [type, FIELD_KEYWORDS[field] ?? field].filter(Boolean).join(" ");
 const chip = (active) =>
-  `flex min-h-[40px] items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold ${active ? "border-[#2A7B6F] bg-[#E5F1EE] text-[#1E5C53]" : "border-[#E4DFD3] bg-[#F5F2EB]"}`;
+  `flex min-h-[40px] items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold ${active ? "border-primary bg-pink-soft text-primary-ink" : "border-border bg-surface-subtle"}`;
 
 export function InterviewPanel({ onReview }) {
   const {
@@ -144,7 +144,7 @@ export function InterviewPanel({ onReview }) {
   };
   if (!progress?.steps)
     return (
-      <p className="text-sm text-[#5C6660]">
+      <p className="text-sm text-muted-foreground">
         Pașii pentru CV se vor afișa după încărcarea profilului.
       </p>
     );
@@ -152,13 +152,13 @@ export function InterviewPanel({ onReview }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#2A7B6F]">
+        <p className="mb-1 text-xs font-bold uppercase tracking-wider text-primary">
           Un CV complet, pas cu pas
         </p>
         <h1 className="font-display text-2xl font-extrabold">
           {section ? progress.current_label : "Profilul tău este conturat"}
         </h1>
-        <p className="mt-2 text-base text-[#5C6660]">
+        <p className="mt-2 text-base text-muted-foreground">
           Începem cu datele de bază, apoi adunăm exemple din experiență,
           proiecte și voluntariat. Întrebările se adaptează muncii pe care ți-o
           dorești.
@@ -166,7 +166,7 @@ export function InterviewPanel({ onReview }) {
       </div>
       {conversation.length > 4 && (
         <button
-          className="min-h-[44px] text-sm font-bold text-[#2A7B6F]"
+          className="min-h-[44px] text-sm font-bold text-primary"
           onClick={() => setShowAll((value) => !value)}
         >
           {showAll
@@ -178,9 +178,9 @@ export function InterviewPanel({ onReview }) {
         {visible.map((item, index) => (
           <div
             key={`${conversation.length - visible.length + index}`}
-            className={`rounded-3xl p-4 ${item.role === "assistant" ? "mr-3 border border-[#E4DFD3] bg-[#FAF8F4]" : "ml-5 bg-[#E5F1EE]"}`}
+            className={`rounded-3xl p-4 ${item.role === "assistant" ? "mr-3 border border-border bg-card" : "ml-5 bg-pink-soft"}`}
           >
-            <p className="mb-1 text-xs font-bold text-[#2A7B6F]">
+            <p className="mb-1 text-xs font-bold text-primary">
               {item.role === "assistant" ? "Consilierul tău AI" : "Tu"}
             </p>
             <p className="whitespace-pre-wrap text-base leading-relaxed">
@@ -195,7 +195,7 @@ export function InterviewPanel({ onReview }) {
             event.preventDefault();
             saveSection(contact);
           }}
-          className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4"
+          className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4"
         >
           <label className="text-sm font-bold">
             Nume complet
@@ -235,7 +235,7 @@ export function InterviewPanel({ onReview }) {
               }
             />
           </label>
-          <p className="text-xs text-[#5C6660]">
+          <p className="text-xs text-muted-foreground">
             Ai nevoie de cel puțin un mod de contact. Telefonul este opțional
             dacă alegi să folosești doar emailul.
           </p>
@@ -250,7 +250,7 @@ export function InterviewPanel({ onReview }) {
             event.preventDefault();
             saveSection(direction);
           }}
-          className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4"
+          className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4"
         >
           <div className="grid grid-cols-2 gap-2">
             {[
@@ -323,7 +323,7 @@ export function InterviewPanel({ onReview }) {
                   </button>
                 ))}
               </div>
-              <p className="text-sm text-[#5C6660]">
+              <p className="text-sm text-muted-foreground">
                 Vom căuta: <strong>{direction.target_role}</strong>. Poți
                 schimba oricând.
               </p>
@@ -389,7 +389,7 @@ export function InterviewPanel({ onReview }) {
                   work_mode: event.target.value,
                 }))
               }
-              className="min-h-[48px] w-full rounded-2xl border border-[#E4DFD3] bg-[#F5F2EB] px-3 text-base"
+              className="min-h-[48px] w-full rounded-2xl border border-border bg-surface-subtle px-3 text-base"
             >
               <option value="">Încă nu am o preferință</option>
               <option>La sediu</option>
@@ -403,8 +403,8 @@ export function InterviewPanel({ onReview }) {
           </Button3D>
         </form>
       ) : section === "skills" ? (
-        <div className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4">
-          <p className="text-sm text-[#5C6660]">
+        <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">
             Bifează numai competențele pe care le ai. Sugestiile sunt
             orientative pentru rolul dorit; nu sunt adăugate automat în CV.
           </p>
@@ -424,7 +424,7 @@ export function InterviewPanel({ onReview }) {
                       : [...items, skill],
                   )
                 }
-                className={`flex min-h-[44px] items-center gap-1 rounded-full border px-3 py-2 text-sm font-semibold ${skills.includes(skill) ? "border-[#2A7B6F] bg-[#E5F1EE] text-[#1E5C53]" : "border-[#E4DFD3]"}`}
+                className={`flex min-h-[44px] items-center gap-1 rounded-full border px-3 py-2 text-sm font-semibold ${skills.includes(skill) ? "border-primary bg-pink-soft text-primary-ink" : "border-border"}`}
               >
                 {skills.includes(skill) && <Check className="size-3" />}
                 {skill}
@@ -449,7 +449,7 @@ export function InterviewPanel({ onReview }) {
               aria-label="Adaugă competența"
               disabled={busy}
               type="submit"
-              className="min-h-[48px] min-w-[48px] rounded-2xl border border-[#E4DFD3]"
+              className="min-h-[48px] min-w-[48px] rounded-2xl border border-border"
             >
               <Plus className="mx-auto size-5" />
             </button>
@@ -520,7 +520,7 @@ export function InterviewPanel({ onReview }) {
           {progress.can_mark_none && (
             <Button3D
               fullWidth
-              variant="surface"
+              variant="secondary"
               disabled={busy}
               onClick={() => saveSection({ action: "none" })}
             >
@@ -533,7 +533,7 @@ export function InterviewPanel({ onReview }) {
           )}
           {progress.can_skip && (
             <button
-              className="min-h-[44px] rounded-2xl px-3 text-sm font-semibold text-[#5C6660]"
+              className="min-h-[44px] rounded-2xl px-3 text-sm font-semibold text-muted-foreground"
               disabled={busy}
               onClick={() => saveSection({ action: "skip" })}
             >
@@ -544,7 +544,7 @@ export function InterviewPanel({ onReview }) {
       )}
       {masterCV?.profile?.skills?.length > 0 && section && (
         <Button3D
-          variant="surface"
+          variant="secondary"
           fullWidth
           disabled={busy}
           onClick={onReview}
@@ -553,8 +553,8 @@ export function InterviewPanel({ onReview }) {
         </Button3D>
       )}
       {!section && (
-        <div className="flex flex-col gap-3 rounded-3xl border border-[#2A7B6F]/30 bg-[#E5F1EE] p-4">
-          <p className="text-sm text-[#1E5C53]">
+        <div className="flex flex-col gap-3 rounded-3xl border border-primary/30 bg-pink-soft p-4">
+          <p className="text-sm text-primary-ink">
             Datele sunt confirmate. Pregătim un rezumat profesionist, păstrând
             experiența și felul tău de a te exprima.
           </p>
@@ -568,7 +568,7 @@ export function InterviewPanel({ onReview }) {
           </Button3D>
           {readyForSearch && (
             <Button3D
-              variant="surface"
+              variant="secondary"
               fullWidth
               disabled={busy}
               onClick={() => navigate("/jobs")}
