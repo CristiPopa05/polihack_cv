@@ -12,13 +12,16 @@ export function AuthPage() {
   const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState('login');
+  const isRegister = mode === 'register';
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const start = async (isDemo = false) => {
     setLoading(true);
     setError('');
     try {
-      await loginUser({ fullName, email, isDemo });
+      await loginUser({ fullName, email, password, isDemo, mode });
       navigate('/cv');
     } catch (err) {
       setError(err.message);
@@ -46,10 +49,25 @@ export function AuthPage() {
         </div>
         <Card>
           <CardContent className="flex flex-col gap-4 pt-5">
-            <p className="text-sm text-[#5C6660]">
-              Versiune locală pentru testare, fără cont sau parolă. CV-ul se
-              salvează în backend; sesiunea rămâne în acest browser.
-            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                ['login', 'Autentificare'],
+                ['register', 'Cont nou'],
+              ].map(([value, label]) => (
+                <Button3D
+                  key={value}
+                  type="button"
+                  variant={mode === value ? undefined : 'surface'}
+                  disabled={loading}
+                  onClick={() => {
+                    setMode(value);
+                    setError('');
+                  }}
+                >
+                  {label}
+                </Button3D>
+              ))}
+            </div>
             <form
               className="flex flex-col gap-4"
               onSubmit={(event) => {
@@ -57,24 +75,39 @@ export function AuthPage() {
                 start();
               }}
             >
+              {isRegister && (
+                <label className="flex flex-col gap-2 text-sm font-semibold">
+                  Nume complet
+                  <Input
+                    required
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                    placeholder="Numele tău"
+                  />
+                </label>
+              )}
               <label className="flex flex-col gap-2 text-sm font-semibold">
-                Nume complet
+                Email
                 <Input
                   required
-                  autoComplete="name"
-                  value={fullName}
-                  onChange={(event) => setFullName(event.target.value)}
-                  placeholder="Numele tău"
-                />
-              </label>
-              <label className="flex flex-col gap-2 text-sm font-semibold">
-                Email (opțional)
-                <Input
                   type="email"
                   autoComplete="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="nume@example.com"
+                />
+              </label>
+              <label className="flex flex-col gap-2 text-sm font-semibold">
+                Parolă
+                <Input
+                  required
+                  type="password"
+                  minLength={isRegister ? 6 : undefined}
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder={isRegister ? 'Minim 6 caractere' : 'Parola ta'}
                 />
               </label>
               {error && (
@@ -88,7 +121,7 @@ export function AuthPage() {
                 ) : (
                   <ArrowRight className="size-5" />
                 )}
-                Deschide profilul local
+                {isRegister ? 'Creează contul' : 'Intră în cont'}
               </Button3D>
             </form>
             <Button3D

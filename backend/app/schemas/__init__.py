@@ -1,3 +1,4 @@
+from .auth import AuthResponse, UserLoginRequest, UserOut, UserRegisterRequest
 from .cv import (
     ChatRequest,
     ChatResponse,
@@ -18,6 +19,7 @@ from .tailor import Application, DashboardResponse, TailoredCV
 
 __all__ = [
     "Application",
+    "AuthResponse",
     "CVImportOptions",
     "CVImportRequest",
     "CVImportResponse",
@@ -32,4 +34,7 @@ __all__ = [
     "MasterProfile",
     "ProfileSaveRequest",
     "TailoredCV",
+    "UserLoginRequest",
+    "UserOut",
+    "UserRegisterRequest",
 ]

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import agents
+from .api.auth import build_auth_router
 from .api.cv import build_cv_router
 from .core.config import Settings
 from .schemas import (
@@ -25,11 +26,11 @@ from .schemas import (
 from .services.cv_parser import CVImportError
 from .services.llm_client import AIOutputError, AIUnavailable
 from .services.profiles import missing_fields
-from .storage import JsonStore, StorageError
+from .storage import StorageError, StoreProtocol, create_store
 
 
 def create_app(
-    settings: Settings | None = None, store: JsonStore | None = None
+    settings: Settings | None = None, store: StoreProtocol | None = None
 ) -> FastAPI:
     settings = settings or Settings()
 
@@ -55,7 +56,7 @@ def create_app(
         "Local hackathon API; user_id identifies a demo profile, without authentication.",
     )
     app.state.settings = settings
-    app.state.store = store or JsonStore(settings.resolved_store_path)
+    app.state.store = store or create_store(settings)
     app.state.ai_client = None
     # Lock survives for as long as a request holds a reference; idle users do not
     # accumulate locks. One worker serializes interview turns for each user.
@@ -84,6 +85,7 @@ def create_app(
             status_code=status, content={"detail": {"code": code, "message": message}}
         )
 
+    app.include_router(build_auth_router(store=app.state.store, settings=settings))
     app.include_router(
         build_cv_router(
             store=app.state.store, user_lock=user_lock, ai_options=ai_options
@@ -127,7 +129,7 @@ def create_app(
         return error(
             503,
             "storage_unavailable",
-            "Local data could not be read or saved. Check the store file and permissions.",
+            "Data could not be read or saved. Check DATABASE_URL / the store file.",
         )
 
     @app.get("/health", tags=["System"])

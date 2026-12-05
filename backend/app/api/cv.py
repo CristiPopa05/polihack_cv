@@ -21,12 +21,12 @@ from ..services.cv_parser import (
     parse_cv_text,
 )
 from ..services.profiles import merge_profile, missing_fields
-from ..storage import JsonStore
+from ..storage import StoreProtocol
 
 
 def build_cv_router(
     *,
-    store: JsonStore,
+    store: StoreProtocol,
     user_lock: Callable[[str], asyncio.Lock],
     ai_options: Callable[[], dict],
 ) -> APIRouter:
