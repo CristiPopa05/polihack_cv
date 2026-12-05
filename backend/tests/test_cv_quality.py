@@ -107,22 +107,16 @@ def test_dropping_an_entry_is_rejected(monkeypatch):
 
 def test_unsupported_copy_is_revised_then_falls_back_to_master(monkeypatch):
     invented = draft(summary="Expert React cu 5 ani de experiență.")
-    generate = AsyncMock(
-        side_effect=[
-            invented,
-            # The number "5" is not in the profile -> rejected before review;
-            # feedback review, then the revision is also rejected.
-            agents.GroundingReview(supported=False, unsupported_claims=["5 ani"]),
-            invented,
-        ]
-    )
+    # "5" is not in the profile: rejected without an AI review, the revision
+    # repeats it, so the master text is used.
+    generate = AsyncMock(side_effect=[invented, invented])
     monkeypatch.setattr(agents, "generate_json", generate)
     cv = asyncio.run(agents.tailor_cv_for_job(student(), job()))
     profile = student()
     assert cv.summary == profile.summary
     assert cv.experience == profile.experience
-    revision = generate.await_args_list[2].kwargs["messages"][-1]["content"]
-    assert "5 ani" in revision
+    revision = generate.await_args_list[1].kwargs["messages"][-1]["content"]
+    assert "5" in revision
 
 
 def pdf_text(profile, tailored=None):
@@ -214,3 +208,51 @@ def test_legacy_link_bullet_becomes_entry_link():
     )
     assert item.highlights == ["React app"]
     assert item.link == "https://x.dev"
+
+
+def test_review_notes_marked_supported_do_not_reject():
+    review = agents.GroundingReview(
+        supported=False,
+        checks=[
+            {"claim": "Prototip livrat", "supported": True, "reason": "în profil"},
+            {"claim": "Backend FastAPI", "supported": True},
+        ],
+    )
+    assert review.problems() == []
+
+
+def letter(message):
+    return agents.PersonalApplication(subject="Candidatură", message=message)
+
+
+def test_application_is_revised_once_after_fact_check(monkeypatch):
+    generate = AsyncMock(
+        side_effect=[
+            letter("La facultate am învățat debugging."),
+            agents.GroundingReview(
+                checks=[{"claim": "a învățat debugging", "supported": False}]
+            ),
+            letter("Am dezvoltat o aplicație React."),
+            agents.GroundingReview(
+                checks=[{"claim": "aplicație React", "supported": True}]
+            ),
+        ]
+    )
+    monkeypatch.setattr(agents, "generate_json", generate)
+    result = asyncio.run(agents.draft_application(student(), job()))
+    assert result.message == "Am dezvoltat o aplicație React."
+    feedback = generate.await_args_list[2].kwargs["messages"][-1]["content"]
+    assert "debugging" in feedback
+
+
+def test_application_falls_back_to_profile_facts(monkeypatch):
+    rejected = agents.GroundingReview(checks=[{"claim": "x", "supported": False}])
+    monkeypatch.setattr(
+        agents,
+        "generate_json",
+        AsyncMock(side_effect=[letter("x"), rejected, letter("x"), rejected]),
+    )
+    result = asyncio.run(agents.draft_application(student(), job()))
+    assert "Junior Frontend Developer" in result.message
+    assert student().summary in result.message
+    assert result.message.endswith("Ioana Marin")
