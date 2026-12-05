@@ -21,6 +21,16 @@ readability, diacritics and page breaks; avoid adding progress/UI metadata to th
 PDF. Reuse the project's frontend and PDF workflows where relevant. Keep edits
 within the requested scope and preserve the user's current publication rules.
 
+For ATS-friendly PDFs keep one column, selectable Unicode text, ordinary section
+headings and name/contact details in the page body. Avoid tables, text boxes,
+photos, icons, hidden keywords and repeated identity in headers/footers. Retain
+truthful source terminology. Verify both templates with text extraction as well
+as rendered page inspection, including multi-page CVs. Parser checks are local
+compatibility checks, never certification by an ATS or a guarantee of hiring.
+Run the limited regression check with `python scripts/check_cv_pdf.py` from
+`backend/`; do not call a live AI provider for PDF formatting checks.
+
 Useful primary references:
 - https://europass.europa.eu/en/create-europass-cv
+- https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse
 - https://eures.europa.eu/four-tips-writing-cv-when-you-have-limited-experience-2021-02-26_en

@@ -263,3 +263,19 @@ Acest plan înlocuiește condiția anterioară de onboarding bazată pe un singu
 răspuns. Datele deja importate completează etapele pentru care există informații;
 competențele se confirmă explicit. Ghid runtime: `app/knowledge/career_quality.md`.
 Exportul actual include 19 JSON Schemas și OpenAPI, regenerate din modelele API.
+
+## Compatibilitate ATS
+
+Ambele template-uri păstrează o singură coloană, text selectabil Unicode și
+numele/datele de contact în corpul paginii. Rolul, angajatorul și perioada au
+linii separate; subsolul conține numai pagina, emisă după corp în ordinea PDF.
+Nu există imagini, tabele, casete sau cuvinte-cheie ascunse. Formulările folosesc
+competențele și calificările reale, fără a copia cerințe nesusținute din anunț.
+
+Verificare offline limitată: `python scripts/check_cv_pdf.py` din `backend/`.
+Generează exemple fictive în `output/pdf/` și verifică ambele template-uri pe
+una/două pagini: date, diacritice, ordine, cronologie, dimensiune și excluderea
+notelor private. PDF-urile au fost și randate/inspectate vizual. Aceste verificări
+nu sunt certificare ATS, test al unui detector AI sau garanție de acceptare.
+
+Referință: https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse

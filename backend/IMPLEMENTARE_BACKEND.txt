@@ -246,3 +246,21 @@ Cererea utilizatorului: fără commit/push și fără o suită mare de teste.
   Ambele PDF-uri au fost randate și inspectate vizual; diacritice corecte.
 - Profilul fictiv folosit la verificare a fost eliminat individual.
 - Fără commit sau push. Serverele locale rămân pe porturile 8000 și 5173.
+
+14. PDF CU STRUCTURĂ PENTRU PARSARE ATS
+
+- Backup inițial publicat pe laza_backend: e53906d, înaintea modificărilor ATS.
+- Numele este primul text extras; datele de contact sunt etichetate individual
+  în corpul paginii. Angajatorul și perioada sunt pe linii distincte.
+- Secțiuni convenționale, competențe separate simplu, o coloană, fără imagini,
+  tabele sau text ascuns. Subsolul nu mai repetă identitatea candidatului.
+- Corectată ordinea internă a PDF-ului: numărul paginii este emis după conținut.
+- Actualizat ghidul AI: termeni confirmați și dovezi reale, fără keyword stuffing,
+  instrucțiuni către evaluatori sau garanții de trecere ATS/detectoare AI.
+- Verificare offline: scripts/check_cv_pdf.py, patru combinații trecute
+  (Modern/Classic, una/două pagini), fără apeluri AI sau modificarea profilurilor.
+- Verificate extragerea textului, diacriticele, contactele, cronologia, lipsa
+  notelor private și dimensiunea. Toate cele șase pagini inspectate vizual.
+- Lint și compilare Python reușite; fără suită mare de teste.
+- Acceptarea unui CV depinde de criteriile angajatorului și de parserul folosit;
+  nu există promisiune de acceptare universală sau de nedetectabilitate AI.

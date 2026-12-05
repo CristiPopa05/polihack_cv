@@ -112,9 +112,6 @@ def create_cv_pdf(
         spaceAfter=5,
         keepWithNext=True,
     )
-    eyebrow = ParagraphStyle(
-        "Eyebrow", parent=contact, fontSize=7.8, leading=11, spaceAfter=7
-    )
     bullet = ParagraphStyle(
         "Bullet", parent=body, leftIndent=10, firstLineIndent=-7, spaceAfter=4
     )
@@ -125,20 +122,22 @@ def create_cv_pdf(
             "<br/>".join(escape(line) for line in value.splitlines()), style
         )
 
-    story = [
-        p("CURRICULUM VITAE", eyebrow),
-        p(profile.full_name or "Profil profesional", title),
-    ]
+    # Keep identity first in the actual page body, not in a canvas header.
+    # This preserves a simple reading order for resume parsers and copy/paste.
+    story = [p(profile.full_name or "Profil profesional", title)]
     headline = tailored.headline if tailored else ", ".join(profile.target_roles)
     if headline:
         story.append(p(headline, role))
-    contacts = [profile.email, profile.phone, profile.location_preference]
-    if any(contacts):
-        story.append(p(" | ".join(value for value in contacts if value), contact))
-    if profile.links:
-        story.append(
-            p(" | ".join(value for value in profile.links.values() if value), contact)
-        )
+    for label, value in [
+        ("Email", profile.email),
+        ("Telefon", profile.phone),
+        ("Locație", profile.location_preference),
+    ]:
+        if value.strip():
+            story.append(p(f"{label}: {value}", contact))
+    for label, value in profile.links.items():
+        if value.strip():
+            story.append(p(f"{label}: {value}", contact))
     story += [
         Spacer(1, 4 * mm),
         HRFlowable(
@@ -151,12 +150,12 @@ def create_cv_pdf(
         story += [p("Profil profesional", section), p(summary)]
     skills = tailored.matched_skills if tailored else profile.skills
     if skills:
-        story += [p("Competențe", section), p(" · ".join(skills))]
+        story += [p("Competențe", section), p("; ".join(skills))]
     experiences = tailored.experience if tailored else profile.experience
     for kind, heading in [
         ("work", "Experiență profesională"),
-        ("project", "Proiecte și inițiative"),
-        ("volunteer", "Voluntariat și implicare"),
+        ("project", "Proiecte"),
+        ("volunteer", "Voluntariat"),
     ]:
         items = [item for item in experiences if item.kind == kind]
         if not items:
@@ -175,9 +174,7 @@ def create_cv_pdf(
         items = sorted(items, key=recent, reverse=True)
         for item in items:
             story.append(p(item.role, entry))
-            details = "  |  ".join(
-                value for value in [item.company, item.period] if value
-            )
+            details = "\n".join(value for value in [item.company, item.period] if value)
             if details:
                 story.append(p(details, metadata))
             for highlight in item.highlights:
@@ -220,7 +217,8 @@ def create_cv_pdf(
         canvas.setStrokeColor(colors.HexColor("#DCE3E1"))
         canvas.setLineWidth(0.4)
         canvas.line(17 * mm, 16 * mm, 193 * mm, 16 * mm)
-        canvas.drawString(17 * mm, 11 * mm, profile.full_name[:65])
+        # A page number only: repeating the candidate name in the footer can
+        # interrupt extracted work history on multi-page documents.
         canvas.drawRightString(193 * mm, 11 * mm, str(document.page))
         canvas.restoreState()
 
@@ -234,5 +232,8 @@ def create_cv_pdf(
         title=(profile.full_name or "CV") + " - Curriculum vitae",
         author=profile.full_name or "",
     )
-    document.build(story, onFirstPage=footer, onLaterPages=footer)
+    # Emit page numbers after the page body, so a plain text extractor sees
+    # the candidate's name first rather than a leading footer/page number.
+    document.afterPage = lambda: footer(document.canv, document)
+    document.build(story)
     return buffer.getvalue()

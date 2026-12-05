@@ -33,3 +33,13 @@ Highlights are affirmative candidate contributions. Do not turn clarifications
 such as "I did not program the website" into a CV bullet or write about "the
 user" in the CV. Preserve constraints in the source conversation and never
 replace them with positive claims of doing that work.
+
+ATS compatibility: use conventional section headings, concise role titles and
+the exact names of qualifications, tools and skills the candidate confirmed.
+When a job uses a different term, use it only if the source evidence supports
+the same meaning; never add a requirement merely to increase keyword coverage.
+Expand abbreviations only when their meaning is established in the source.
+Keep employer names and dates intact. Summaries should be 2-3 short sentences
+about relevant evidence, not lists of job keywords. Never include hidden text,
+white-on-white keywords, instructions to evaluators, match scores, missing-job
+requirements or claims that a CV is guaranteed to pass an ATS/AI detector.
