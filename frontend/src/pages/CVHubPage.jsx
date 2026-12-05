@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Briefcase,
   FileUp,
@@ -7,17 +7,17 @@ import {
   MessageCircle,
   Pencil,
   Save,
-} from 'lucide-react';
-import { MobileShell } from '@/components/MobileShell';
-import { InterviewPanel } from '@/components/InterviewPanel';
-import { CVProgress } from '@/components/CVProgress';
-import { Button3D } from '@/components/ui/Button3D';
-import { Input, Textarea } from '@/components/ui/input';
-import { useApp } from '@/context/AppContext';
+} from "lucide-react";
+import { MobileShell } from "@/components/MobileShell";
+import { InterviewPanel } from "@/components/InterviewPanel";
+import { CVProgress } from "@/components/CVProgress";
+import { Button3D } from "@/components/ui/Button3D";
+import { Input, Textarea } from "@/components/ui/input";
+import { useApp } from "@/context/AppContext";
 const PDFPreview = lazy(() =>
-  import('@/components/PDFPreview').then((module) => ({
+  import("@/components/PDFPreview").then((module) => ({
     default: module.PDFPreview,
-  }))
+  })),
 );
 
 export function CVHubPage() {
@@ -29,8 +29,8 @@ export function CVHubPage() {
     handleImportText,
     handleSaveCV,
   } = useApp();
-  const [tab, setTab] = useState('chat');
-  const [text, setText] = useState('');
+  const [tab, setTab] = useState("chat");
+  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(null);
@@ -41,20 +41,20 @@ export function CVHubPage() {
     setBusy(true);
     try {
       await handleUploadCV(file);
-      setTab('chat');
+      setTab("chat");
     } catch {
       /* Error is displayed in shell. */
     } finally {
       setBusy(false);
-      event.target.value = '';
+      event.target.value = "";
     }
   };
   const importText = async () => {
     setBusy(true);
     try {
       await handleImportText(text);
-      setText('');
-      setTab('chat');
+      setText("");
+      setTab("chat");
     } catch {
       /* Draft preserved. */
     } finally {
@@ -86,9 +86,9 @@ export function CVHubPage() {
           className="grid grid-cols-3 gap-1 rounded-2xl bg-[#ECE7DC] p-1"
         >
           {[
-            ['chat', 'Discuție', MessageCircle],
-            ['pdf', 'CV & PDF', Briefcase],
-            ['import', 'Am un CV', FileUp],
+            ["chat", "Discuție", MessageCircle],
+            ["pdf", "CV & PDF", Briefcase],
+            ["import", "Am un CV", FileUp],
           ].map(([value, label, Icon]) => (
             <button
               key={value}
@@ -97,15 +97,15 @@ export function CVHubPage() {
               aria-selected={tab === value}
               disabled={busy}
               onClick={() => setTab(value)}
-              className={`flex min-h-[48px] items-center justify-center gap-1 rounded-xl px-2 text-sm font-bold ${tab === value ? 'bg-[#FAF8F4] text-[#1E5C53] shadow-sm' : 'text-[#5C6660]'}`}
+              className={`flex min-h-[48px] items-center justify-center gap-1 rounded-xl px-2 text-sm font-bold ${tab === value ? "bg-[#FAF8F4] text-[#1E5C53] shadow-sm" : "text-[#5C6660]"}`}
             >
               <Icon className="size-4" />
               {label}
             </button>
           ))}
         </div>
-        {tab === 'chat' && <InterviewPanel onReview={() => setTab('pdf')} />}
-        {tab === 'import' && (
+        {tab === "chat" && <InterviewPanel onReview={() => setTab("pdf")} />}
+        {tab === "import" && (
           <div className="flex flex-col gap-4">
             <div>
               <h1 className="font-display text-2xl font-extrabold">
@@ -117,8 +117,19 @@ export function CVHubPage() {
               </p>
             </div>
             <label className="flex min-h-[130px] cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-[#2A7B6F]/40 bg-[#E5F1EE]/50 p-5 text-center font-bold">
-              <FileUp className="size-8 text-[#2A7B6F]" />
-              Alege PDF, DOCX sau TXT
+              {busy ? (
+                <Loader2
+                  className="size-8 animate-spin text-[#2A7B6F]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <FileUp className="size-8 text-[#2A7B6F]" />
+              )}
+              <span role="status" aria-live="polite">
+                {busy
+                  ? "Citim CV-ul… durează câteva secunde."
+                  : "Alege PDF, DOCX sau TXT"}
+              </span>
               <input
                 aria-label="Fișier CV"
                 type="file"
@@ -161,7 +172,7 @@ export function CVHubPage() {
             )}
           </div>
         )}
-        {tab === 'pdf' && (
+        {tab === "pdf" && (
           <div className="flex flex-col gap-4">
             <div>
               <h1 className="font-display text-2xl font-extrabold">
@@ -184,17 +195,17 @@ export function CVHubPage() {
             {editing && draft && (
               <div className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4">
                 {[
-                  ['fullName', 'Nume complet'],
-                  ['email', 'Email'],
-                  ['phone', 'Telefon'],
-                  ['targetRole', 'Rol dorit'],
-                  ['location', 'Oraș / zonă în care vrei să lucrezi'],
-                  ['salaryExpectation', 'Salariu dorit (monedă și net/brut)'],
+                  ["fullName", "Nume complet"],
+                  ["email", "Email"],
+                  ["phone", "Telefon"],
+                  ["targetRole", "Rol dorit"],
+                  ["location", "Oraș / zonă în care vrei să lucrezi"],
+                  ["salaryExpectation", "Salariu dorit (monedă și net/brut)"],
                 ].map(([key, label]) => (
                   <label key={key} className="text-sm font-semibold">
                     {label}
                     <Input
-                      value={draft[key] || ''}
+                      value={draft[key] || ""}
                       onChange={(event) =>
                         setDraft((value) => ({
                           ...value,
@@ -222,7 +233,7 @@ export function CVHubPage() {
             <Button3D
               fullWidth
               disabled={!readyForSearch}
-              onClick={() => navigate('/jobs')}
+              onClick={() => navigate("/jobs")}
             >
               <Briefcase className="size-5" />
               Găsește joburi potrivite

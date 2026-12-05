@@ -48,17 +48,22 @@ def create_app(
         except StorageError:
             # Keep serving: requests will report storage_unavailable until fixed.
             logger.exception("Database schema initialization failed")
-        if settings.anthropic_api_key.get_secret_value().strip():
-            async with anthropic.AsyncAnthropic(
-                api_key=settings.anthropic_api_key.get_secret_value(),
-                timeout=settings.ai_timeout_seconds,
-                max_retries=1,
-            ) as client:
-                app.state.ai_client = client
+        try:
+            if settings.anthropic_api_key.get_secret_value().strip():
+                async with anthropic.AsyncAnthropic(
+                    api_key=settings.anthropic_api_key.get_secret_value(),
+                    timeout=settings.ai_timeout_seconds,
+                    max_retries=1,
+                ) as client:
+                    app.state.ai_client = client
+                    yield
+            else:
+                app.state.ai_client = None
                 yield
-        else:
-            app.state.ai_client = None
-            yield
+        finally:
+            close = getattr(app.state.store, "close", None)
+            if close:
+                await asyncio.to_thread(close)
 
     app = FastAPI(
         title="AI Job Hunter API",

@@ -1,8 +1,10 @@
 """Persistence stores: Supabase Postgres (when DATABASE_URL is set) and local UTF-8 JSON."""
 
+import contextlib
 import json
 import os
 import tempfile
+import threading
 import uuid
 from collections.abc import Callable
 from functools import cache
@@ -356,6 +358,12 @@ class JsonStore:
         self._transaction(update, write=True)
 
 
+def _pipeline(conn):
+    """Batch statements into one network round trip when the driver supports it."""
+    pipeline = getattr(conn, "pipeline", None)
+    return pipeline() if pipeline else contextlib.nullcontext()
+
+
 def _decode_jsonb(value):
     return json.loads(value) if isinstance(value, str) else value
 
@@ -363,29 +371,65 @@ def _decode_jsonb(value):
 class PostgresStore:
     """Supabase / PostgreSQL persistence implementing the same contract as JsonStore."""
 
-    def __init__(self, dsn: str):
+    def __init__(self, dsn: str, *, pooled: bool = False):
         self.dsn = dsn.strip()
+        self.pooled = pooled
+        self._pool = None
+        self._pool_lock = threading.Lock()
+
+    def _connect_kwargs(self) -> dict:
+        kwargs: dict = {"connect_timeout": 10, "prepare_threshold": None}
+        if "sslmode=" not in self.dsn:
+            kwargs["sslmode"] = "require"
+        return kwargs
+
+    @staticmethod
+    def _configure(conn) -> None:
+        # A request that dies mid-transaction must not keep tables locked.
+        conn.execute("SET idle_in_transaction_session_timeout = '60s'")
+        conn.execute("SET statement_timeout = '30s'")
+        conn.commit()
+
+    def _get_pool(self):
+        with self._pool_lock:
+            if self._pool is None:
+                from psycopg_pool import ConnectionPool
+
+                self._pool = ConnectionPool(
+                    self.dsn,
+                    min_size=3,
+                    max_size=8,
+                    kwargs=self._connect_kwargs(),
+                    configure=self._configure,
+                    check=ConnectionPool.check_connection,
+                    max_idle=300,
+                    timeout=15,
+                    open=True,
+                )
+            return self._pool
+
+    def close(self) -> None:
+        with self._pool_lock:
+            if self._pool is not None:
+                self._pool.close()
+                self._pool = None
 
     def _connect(self):
+        """Context manager: commits on success, rolls back on error."""
         try:
             import psycopg
         except ImportError as exc:
             raise StorageError(
                 "psycopg is required when DATABASE_URL is configured."
             ) from exc
-
-        kwargs: dict = {"connect_timeout": 10, "prepare_threshold": None}
-        if "sslmode=" not in self.dsn:
-            kwargs["sslmode"] = "require"
-        return psycopg.connect(self.dsn, **kwargs)
+        if self.pooled:
+            # Reusing connections saves ~0.5-1 s of TLS handshake per request.
+            return self._get_pool().connection()
+        return psycopg.connect(self.dsn, **self._connect_kwargs())
 
     @staticmethod
     def _ensure_user(conn, user_id: str, full_name: str = "") -> None:
-        row = conn.execute(
-            "SELECT 1 FROM public.users WHERE id = %s", (user_id,)
-        ).fetchone()
-        if row is not None:
-            return
+        # One statement (no SELECT first): each round trip to Supabase counts.
         fallback_email = f"{user_id}@jobpilot.local"
         conn.execute(
             """
@@ -398,12 +442,13 @@ class PostgresStore:
 
     def get_user(self, user_id: str) -> dict:
         try:
-            with self._connect() as conn:
-                profile_row = conn.execute(
+            with self._connect() as conn, _pipeline(conn):
+                # Pipeline: all four queries go out together, one network round trip.
+                profile_cur = conn.execute(
                     "SELECT profile FROM public.master_profiles WHERE user_id = %s",
                     (user_id,),
-                ).fetchone()
-                history_rows = conn.execute(
+                )
+                history_cur = conn.execute(
                     """
                     SELECT role, content
                     FROM public.interview_messages
@@ -411,8 +456,8 @@ class PostgresStore:
                     ORDER BY id ASC
                     """,
                     (user_id,),
-                ).fetchall()
-                app_rows = conn.execute(
+                )
+                app_cur = conn.execute(
                     """
                     SELECT job_id, job_data, tailored_cv, status,
                            cover_message, cover_subject
@@ -421,8 +466,8 @@ class PostgresStore:
                     ORDER BY id ASC
                     """,
                     (user_id,),
-                ).fetchall()
-                job_rows = conn.execute(
+                )
+                job_cur = conn.execute(
                     """
                     SELECT j.id, j.title, j.company, j.description, j.platform,
                            j.location, j.apply_url, j.published_at,
@@ -435,7 +480,11 @@ class PostgresStore:
                     LIMIT 250
                     """,
                     (user_id,),
-                ).fetchall()
+                )
+            profile_row = profile_cur.fetchone()
+            history_rows = history_cur.fetchall()
+            app_rows = app_cur.fetchall()
+            job_rows = job_cur.fetchall()
 
             profile = (
                 MasterProfile.model_validate(_decode_jsonb(profile_row[0]))
@@ -493,7 +542,7 @@ class PostgresStore:
             clean_profile.model_dump(mode="json"), ensure_ascii=False
         )
         try:
-            with self._connect() as conn:
+            with self._connect() as conn, _pipeline(conn):
                 self._ensure_user(conn, user_id, clean_profile.full_name)
                 conn.execute(
                     """
@@ -727,11 +776,44 @@ class PostgresStore:
         cursor = conn.execute(self._UPSERT_MATCH, (uid, *values, job_id, user_id))
         return cursor.rowcount
 
+    _EXPECTED_JOB_COLUMNS = {
+        "owner_id",
+        "required_skills",
+        "source",
+        "published_at",
+        "description_complete",
+    }
+
+    def _schema_current(self, conn) -> bool:
+        columns = {
+            row[0]
+            for row in conn.execute(
+                """
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'jobs'
+                """
+            ).fetchall()
+        }
+        rls_off = conn.execute(
+            """
+            SELECT count(*) FROM pg_class
+            WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
+              AND relname IN ('users', 'master_profiles', 'interview_messages',
+                              'jobs', 'job_matches', 'applications')
+              AND NOT relrowsecurity
+            """
+        ).fetchone()[0]
+        return self._EXPECTED_JOB_COLUMNS <= columns and rls_off == 0
+
     def init_schema(self) -> None:
         """Apply db/schema.sql (idempotent) and add missing catalog jobs."""
         try:
             with self._connect() as conn:
-                conn.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
+                # Never queue behind another session's lock: that would block
+                # every request touching these tables until it is released.
+                conn.execute("SET LOCAL lock_timeout = '5s'")
+                if not self._schema_current(conn):
+                    conn.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
                 with conn.cursor() as cur:
                     cur.executemany(
                         f"""
@@ -958,7 +1040,7 @@ def create_store(settings: Settings | None = None) -> StoreProtocol:
     cfg = settings or Settings()
     dsn = cfg.database_url.get_secret_value().strip()
     if dsn:
-        return PostgresStore(dsn)
+        return PostgresStore(dsn, pooled=True)
     return JsonStore(cfg.resolved_store_path)
 
 

@@ -54,6 +54,28 @@ def onboarding_state(user):
     }
 
 
+def imported_cv_summary(profile: MasterProfile) -> str:
+    """Tell the person what was read from their CV before asking for the rest."""
+    work = sum(item.kind == "work" for item in profile.experience)
+    projects = sum(item.kind == "project" for item in profile.experience)
+    parts = []
+    if work:
+        parts.append(f"{work} " + ("experiență" if work == 1 else "experiențe"))
+    if projects:
+        parts.append(f"{projects} " + ("proiect" if projects == 1 else "proiecte"))
+    if profile.skills:
+        parts.append(f"{len(profile.skills)} competențe")
+    if profile.education:
+        parts.append("studiile")
+    if not parts:
+        return ""
+    return (
+        "Am citit CV-ul tău și am preluat "
+        + ", ".join(parts)
+        + ". Verifică datele și completăm doar ce lipsește.\n\n"
+    )
+
+
 def build_career_router(*, store, user_lock, ai_options):
     router = APIRouter(tags=["Career journey"])
 
@@ -69,6 +91,8 @@ def build_career_router(*, store, user_lock, ai_options):
             history = user["history"]
             if not history or profile.interview_plan_version < 1:
                 question = await agents.opening_question(profile, **ai_options())
+                if not history:
+                    question = imported_cv_summary(profile) + question
                 history = [*history, {"role": "assistant", "content": question}]
                 profile.interview_plan_version = 1
                 await asyncio.to_thread(
