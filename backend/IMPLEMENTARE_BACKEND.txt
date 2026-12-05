@@ -264,3 +264,21 @@ Cererea utilizatorului: fără commit/push și fără o suită mare de teste.
 - Lint și compilare Python reușite; fără suită mare de teste.
 - Acceptarea unui CV depinde de criteriile angajatorului și de parserul folosit;
   nu există promisiune de acceptare universală sau de nedetectabilitate AI.
+
+15. REVIZIE EDITORIALĂ ȘI DESIGN PROFESIONAL
+
+- Refăcute template-urile: antet compact, paletă cerneală/albastru discret,
+  ierarhie tipografică și titluri cu linii fine, experiența înaintea competențelor.
+- Grupare de rol/angajator/perioadă/contribuții pentru a evita fragmentarea
+  intrărilor obișnuite între pagini. Fără secțiuni goale sau text generic de umplere.
+- Agentul revizuiește acum și contribuțiile, nu doar rezumatul. Exemple de stil
+  în ghid, formulare neutră, responsabilități concrete, fără clișee sau justificări.
+- Validare deterministă a indicilor și numărului/ordinii contribuțiilor, apoi
+  verificare factuală separată. Identitatea și metadatele nu sunt rescrise de AI.
+  Dacă validarea eșuează nu se salvează revizuirea; conversația originală rămâne.
+- Îmbunătățirea este prin instrucțiuni, exemple și verificări; nu este fine-tuning
+  al modelului Anthropic și nu include promisiuni de trecere ATS sau detectoare AI.
+- Verificări limitate: lint/compilare Python, 4 cazuri de integritate editorială,
+  extragere text pentru ambele template-uri pe una/două pagini și inspecție vizuală.
+- Verificată și generarea editorială cu AI real pe un profil fictiv, fără a
+  modifica profilurile existente sau a crea aplicații. Exemplele sunt locale.

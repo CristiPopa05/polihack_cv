@@ -93,7 +93,7 @@ Modificările acestei revizii sunt numai locale; nu s-a făcut commit sau push.
 Telefonul este opțional dacă există email. Voluntariatul cere organizația și
 activitățile, separat de munca plătită. Competențele sugerate depind de ocupație
 și se adaugă doar prin confirmare; se pot scrie competențe proprii și limbi.
-La 100%, „Creează CV-ul meu” generează rezumatul verificat factual și deschide
+La 100%, „Creează CV-ul meu” revizuiește rezumatul și contribuțiile, le verifică factual și deschide
 PDF-ul. Modern și Classic au ierarhie tipografică, secțiuni distincte și paginare.
 
 Agentul folosește regulile din `backend/app/knowledge/career_quality.md`;

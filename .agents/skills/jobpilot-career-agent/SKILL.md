@@ -21,6 +21,14 @@ readability, diacritics and page breaks; avoid adding progress/UI metadata to th
 PDF. Reuse the project's frontend and PDF workflows where relevant. Keep edits
 within the requested scope and preserve the user's current publication rules.
 
+The preparation endpoint uses `prepare_master_profile` to edit the summary and
+highlights together. Preserve source indices, contribution counts, all identity
+and employment metadata, and the original conversation. Reject incomplete edits
+or unsupported claims before storage. Check role-specific attribution, not just
+whether a claim appears somewhere in the profile. Use examples in the runtime
+guide only for style; they are never candidate evidence. This workflow improves
+prompting and review, not the underlying provider's trained model weights.
+
 For ATS-friendly PDFs keep one column, selectable Unicode text, ordinary section
 headings and name/contact details in the page body. Avoid tables, text boxes,
 photos, icons, hidden keywords and repeated identity in headers/footers. Retain

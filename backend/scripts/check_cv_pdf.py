@@ -100,8 +100,8 @@ def main():
             assert "NOTĂ PRIVATĂ" not in text and "SALARIU PRIVAT" not in text
             assert (
                 text.index("Email:")
-                < text.index("Competențe")
-                < text.index("Experiență profesională")
+                < text.index("EXPERIENȚĂ PROFESIONALĂ")
+                < text.index("COMPETENȚE")
             )
             if label == "extins":
                 assert len(reader.pages) >= 2, "Fixture must exercise multi-page layout"

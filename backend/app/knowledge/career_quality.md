@@ -43,3 +43,29 @@ Keep employer names and dates intact. Summaries should be 2-3 short sentences
 about relevant evidence, not lists of job keywords. Never include hidden text,
 white-on-white keywords, instructions to evaluators, match scores, missing-job
 requirements or claims that a CV is guaranteed to pass an ATS/AI detector.
+
+Editorial standard (style examples only, NEVER candidate facts):
+- Source: "stateam la casa si la final verificam banii".
+  CV: "Operarea casei de marcat și verificarea încasărilor la finalul programului."
+  Do not add reconciliation software, zero discrepancies or financial ownership.
+- Source: "am facut poze si descrieri la 20 de produse ale familiei".
+  CV: "Fotografierea și redactarea descrierilor pentru 20 de produse ale familiei."
+  Do not infer e-commerce development, sales growth or a marketing role.
+- Source: "la asociatie imparteam pachete, nu coordonam echipa".
+  CV: "Distribuirea pachetelor în cadrul activităților asociației."
+  Do not turn participation into coordination. The source limitation remains in the conversation; do not print a defensive disclaimer in the CV.
+
+Prefer specific tasks and supported outcomes over self-assessments. Avoid
+"persoană dinamică", "pasionat", "orientat spre rezultate", "abilități excelente"
+and "doresc să mă dezvolt" unless the candidate explicitly wants that language.
+A first-job summary should explain relevant training/projects and direction,
+not apologize for missing employment. Keep original statements in conversation;
+polishing grammar never authorizes changing facts or attributing new skills.
+
+Final CV copy is affirmative and neutral: describe what the candidate did, not
+what they did not do. Source disclaimers constrain claims but need not be printed.
+Use an impersonal summary without gendered self-description or generic ambition.
+Example SUMMARY STYLE ONLY: "Experiență practică în relația cu clienții, operarea
+casei de marcat și verificarea stocurilor. Activitatea include pregătirea
+comenzilor și instruirea colegilor noi." Use only clauses actually supported by
+this candidate's profile; never reuse an example as their experience.

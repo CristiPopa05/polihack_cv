@@ -1,4 +1,4 @@
-"""Unicode, single-column CV PDFs with two editable template choices."""
+"""Editorial, single-column CV layouts with selectable Unicode text."""
 
 import re
 from io import BytesIO
@@ -14,6 +14,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     HRFlowable,
+    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -39,201 +40,230 @@ def _fonts():
             )
 
 
+class SectionHeading(Paragraph):
+    """Ordinary extractable heading with a quiet rule in the remaining space."""
+
+    def draw(self):
+        super().draw()
+        label_width = pdfmetrics.stringWidth(
+            self.getPlainText(), self.style.fontName, self.style.fontSize
+        )
+        start = label_width + 12
+        if start < self.width - 12:
+            self.canv.saveState()
+            self.canv.setStrokeColor(colors.HexColor("#D9DEE5"))
+            self.canv.setLineWidth(0.45)
+            self.canv.line(
+                start,
+                self.height - self.style.fontSize * 0.6,
+                self.width,
+                self.height - self.style.fontSize * 0.6,
+            )
+            self.canv.restoreState()
+
+
 def create_cv_pdf(
     profile: MasterProfile, tailored: TailoredCV | None = None, template: str = "modern"
 ) -> bytes:
     _fonts()
     buffer = BytesIO()
-    accent = colors.HexColor("#2A7B6F" if template == "modern" else "#39475B")
-    ink = colors.HexColor("#263238")
-    muted = colors.HexColor("#59666A")
+    modern = template == "modern"
+    ink = colors.HexColor("#18212E")
+    accent = colors.HexColor("#344F6C") if modern else ink
+    muted = colors.HexColor("#526071")
+    align = TA_LEFT if modern else TA_CENTER
     body = ParagraphStyle(
         "Body",
         fontName="LatoCV",
-        fontSize=10.2,
-        leading=14.5,
+        fontSize=9.6,
+        leading=14.2,
         textColor=ink,
-        spaceAfter=5,
+        spaceAfter=4,
         alignment=TA_LEFT,
         splitLongWords=True,
+        allowWidows=0,
+        allowOrphans=0,
     )
     title = ParagraphStyle(
         "Name",
         parent=body,
         fontName="LatoCV-Bold",
-        fontSize=27 if template == "modern" else 25,
-        leading=32,
-        alignment=TA_LEFT if template == "modern" else TA_CENTER,
-        textColor=accent,
-        spaceAfter=6,
+        fontSize=30 if modern else 28,
+        leading=35,
+        textColor=ink,
+        alignment=align,
+        spaceAfter=5,
+        keepWithNext=True,
     )
     role = ParagraphStyle(
         "Role",
         parent=body,
         fontSize=12,
-        leading=18,
-        spaceAfter=7,
-        alignment=TA_LEFT if template == "modern" else TA_CENTER,
+        leading=17,
+        textColor=accent,
+        alignment=align,
+        spaceAfter=9,
+        keepWithNext=True,
     )
     contact = ParagraphStyle(
         "Contact",
         parent=body,
-        fontSize=9,
-        leading=13,
+        fontSize=8.5,
+        leading=12.5,
         textColor=muted,
-        alignment=TA_LEFT if template == "modern" else TA_CENTER,
+        alignment=align,
+        spaceAfter=2,
+        keepWithNext=True,
     )
     section = ParagraphStyle(
         "Section",
         parent=body,
         fontName="LatoCV-Bold",
-        fontSize=11,
-        leading=16,
+        fontSize=8.6,
+        leading=12,
         textColor=accent,
-        spaceBefore=13,
-        spaceAfter=6,
+        spaceBefore=15,
+        spaceAfter=8,
         keepWithNext=True,
     )
     entry = ParagraphStyle(
         "Entry",
         parent=body,
         fontName="LatoCV-Bold",
-        fontSize=11,
+        fontSize=10.6,
         leading=15,
-        spaceBefore=5,
+        spaceBefore=2,
+        spaceAfter=2,
         keepWithNext=True,
     )
     metadata = ParagraphStyle(
         "Metadata",
         parent=body,
-        fontSize=9,
-        leading=13,
+        fontSize=8.7,
+        leading=12.5,
         textColor=muted,
-        spaceAfter=5,
+        spaceAfter=6,
         keepWithNext=True,
     )
     bullet = ParagraphStyle(
-        "Bullet", parent=body, leftIndent=10, firstLineIndent=-7, spaceAfter=4
+        "Bullet", parent=body, leftIndent=9, firstLineIndent=-9, spaceAfter=3
     )
 
+    def clean(value):
+        return str(value).replace("\u2011", "-").replace("–", "-").replace("—", "-")
+
     def p(value, style=body):
-        value = str(value).replace("\u2011", "-").replace("–", "-").replace("—", "-")
         return Paragraph(
-            "<br/>".join(escape(line) for line in value.splitlines()), style
+            "<br/>".join(escape(line) for line in clean(value).splitlines()), style
         )
 
-    # Keep identity first in the actual page body, not in a canvas header.
-    # This preserves a simple reading order for resume parsers and copy/paste.
+    def heading(value):
+        return SectionHeading(escape(value.upper()), section)
+
+    # Identity/contact information is ordinary body text, emitted first.
     story = [p(profile.full_name or "Profil profesional", title)]
     headline = tailored.headline if tailored else ", ".join(profile.target_roles)
     if headline:
         story.append(p(headline, role))
-    for label, value in [
-        ("Email", profile.email),
-        ("Telefon", profile.phone),
-        ("Locație", profile.location_preference),
-    ]:
-        if value.strip():
-            story.append(p(f"{label}: {value}", contact))
+    contact_values = [("Email", profile.email), ("Telefon", profile.phone)]
+    contact_line = "   |   ".join(
+        f"{label}: {value}" for label, value in contact_values if value.strip()
+    )
+    if contact_line:
+        story.append(p(contact_line, contact))
+    if profile.location_preference.strip():
+        story.append(p(f"Locație: {profile.location_preference}", contact))
     for label, value in profile.links.items():
         if value.strip():
             story.append(p(f"{label}: {value}", contact))
     story += [
         Spacer(1, 4 * mm),
-        HRFlowable(
-            width="100%", thickness=1.5 if template == "modern" else 0.6, color=accent
-        ),
-        Spacer(1, 2 * mm),
+        HRFlowable(width="100%", thickness=1.5 if modern else 0.6, color=accent),
+        Spacer(1, 1 * mm),
     ]
     summary = tailored.summary if tailored else profile.summary
-    if summary:
-        story += [p("Profil profesional", section), p(summary)]
-    skills = tailored.matched_skills if tailored else profile.skills
-    if skills:
-        story += [p("Competențe", section), p("; ".join(skills))]
+    if summary.strip():
+        story += [heading("Profil profesional"), p(summary)]
+
     experiences = tailored.experience if tailored else profile.experience
-    for kind, heading in [
+
+    def recent(item):
+        if any(
+            word in item.period.lower() for word in ["prezent", "present", "current"]
+        ):
+            return 10000
+        years = re.findall(r"(?:19|20)\d{2}", item.period)
+        return max(map(int, years), default=0)
+
+    for kind, label in [
         ("work", "Experiență profesională"),
         ("project", "Proiecte"),
         ("volunteer", "Voluntariat"),
     ]:
-        items = [item for item in experiences if item.kind == kind]
+        items = sorted(
+            (item for item in experiences if item.kind == kind),
+            key=recent,
+            reverse=True,
+        )
         if not items:
             continue
-        story.append(p(heading, section))
-
-        def recent(item):
-            if any(
-                word in item.period.lower()
-                for word in ["prezent", "present", "current"]
-            ):
-                return 10000
-            years = re.findall(r"(?:19|20)\d{2}", item.period)
-            return max(map(int, years), default=0)
-
-        items = sorted(items, key=recent, reverse=True)
+        story.append(heading(label))
         for item in items:
-            story.append(p(item.role, entry))
-            details = "\n".join(value for value in [item.company, item.period] if value)
+            blocks = []
+            if item.role.strip():
+                blocks.append(p(item.role, entry))
+            # One reading line; dates stay attached to their employer.
+            details = "  |  ".join(
+                value for value in [item.company, item.period] if value.strip()
+            )
             if details:
-                story.append(p(details, metadata))
+                blocks.append(p(details, metadata))
             for highlight in item.highlights:
-                # Source clarifications are retained in the profile, but are not
-                # affirmative CV contributions (e.g. "I did not program it").
                 note = re.match(
                     r"(?:site[- ]ul\s+nu\s+a\s+fost\s+programat|nu\s+am\s+programat|(?:notă|nota|clarificare)\s*:)",
                     highlight.strip(),
                     re.IGNORECASE,
                 )
                 if highlight.strip() and not note:
-                    story.append(p("- " + highlight, bullet))
-    if profile.experience_status == "none" and not experiences:
-        story += [
-            p("Obiectiv profesional", section),
-            p(
-                "În căutarea primului loc de muncă; competențele și pregătirea sunt prezentate mai sus."
-            ),
-        ]
-    for heading, items in [
+                    blocks.append(p("- " + highlight.strip(), bullet))
+            if blocks:
+                # Normal entries move as a unit. Exceptionally long entries can
+                # still split through ReportLab's KeepTogether fallback.
+                story += [KeepTogether(blocks), Spacer(1, 5)]
+
+    # Empty sections and generic first-job filler are deliberately omitted.
+    # The candidate's own summary explains their direction when relevant.
+    for label, items in [
         ("Educație", profile.education),
         ("Calificări și certificări", profile.certifications),
-        ("Limbi cunoscute", profile.languages),
     ]:
-        if items:
-            story.append(p(heading, section))
-            story.extend(p(item) for item in items)
-    if len(story) < 6:
-        story.append(
-            p(
-                "Secțiunile se completează pe baza CV-ului și a discuției cu agentul.",
-                contact,
-            )
-        )
+        values = [value for value in items if value.strip()]
+        if values:
+            story.append(heading(label))
+            story.extend(p(value) for value in values)
+    skills = tailored.matched_skills if tailored else profile.skills
+    if skills:
+        story += [heading("Competențe"), p("; ".join(skills))]
+    if profile.languages:
+        story += [heading("Limbi cunoscute"), p("; ".join(profile.languages))]
 
     def footer(canvas, document):
         canvas.saveState()
         canvas.setFillColor(muted)
-        canvas.setFont("LatoCV", 8)
-        canvas.setStrokeColor(colors.HexColor("#DCE3E1"))
-        canvas.setLineWidth(0.4)
-        canvas.line(17 * mm, 16 * mm, 193 * mm, 16 * mm)
-        # A page number only: repeating the candidate name in the footer can
-        # interrupt extracted work history on multi-page documents.
-        canvas.drawRightString(193 * mm, 11 * mm, str(document.page))
+        canvas.setFont("LatoCV", 7.5)
+        canvas.drawRightString(191 * mm, 12 * mm, str(document.page))
         canvas.restoreState()
 
     document = SimpleDocTemplate(
         buffer,
         pagesize=(210 * mm, 297 * mm),
-        rightMargin=17 * mm,
-        leftMargin=17 * mm,
-        topMargin=17 * mm,
-        bottomMargin=19 * mm,
+        rightMargin=19 * mm,
+        leftMargin=19 * mm,
+        topMargin=18 * mm,
+        bottomMargin=20 * mm,
         title=(profile.full_name or "CV") + " - Curriculum vitae",
         author=profile.full_name or "",
     )
-    # Emit page numbers after the page body, so a plain text extractor sees
-    # the candidate's name first rather than a leading footer/page number.
     document.afterPage = lambda: footer(document.canv, document)
     document.build(story)
     return buffer.getvalue()

@@ -253,8 +253,9 @@ nu decide singur procentul și nu adaugă competențe sugerate fără confirmare
 
 - `POST /api/onboarding/section`: date structurate sau omiterea explicită a unei
   secțiuni opționale, conform `SectionAnswerRequest.schema.json`.
-- `POST /api/cv/prepare`: după completarea etapelor, creează rezumatul Master
-  verificat factual; păstrează discuția și exprimarea originală.
+- `POST /api/cv/prepare`: după completarea etapelor, revizuiește rezumatul și
+  contribuțiile profesionale, apoi le verifică factual înainte de salvare;
+  păstrează discuția și exprimarea originală.
 - `Experience.kind`: `work`, `project`, `volunteer`. Voluntariatul are organizație.
 - Metadate persistente: `reviewed_sections`, `section_outcomes`,
   `interview_plan_version`. Limbile se confirmă opțional la competențe.
@@ -279,3 +280,21 @@ notelor private. PDF-urile au fost și randate/inspectate vizual. Aceste verific
 nu sunt certificare ATS, test al unui detector AI sau garanție de acceptare.
 
 Referință: https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse
+
+## Revizie editorială și design profesional
+
+`/api/cv/prepare` folosește `prepare_master_profile`: rezumat neutru, concis și
+revizuire individuală a contribuțiilor. Indexul experienței, numărul și ordinea
+contribuțiilor sunt validate. Rolurile, angajatorii, perioadele și celelalte câmpuri
+sunt copiate determinist. O verificare AI separată verifică afirmațiile, inclusiv
+atribuirea activităților rolului corect; rezultatul este salvat numai dacă trece.
+Discuția originală și mostrele de exprimare rămân păstrate. Aceasta este ghidare
+prin instrucțiuni și exemple, nu fine-tuning al modelului Anthropic.
+
+Template-urile au antet compact, contrast discret, titluri de secțiune cu linii
+fine și experiență înaintea competențelor. Blocurile obișnuite de experiență
+rămân împreună pe pagină; textul rămâne selectabil, pe o singură coloană.
+Exemplele locale fictive sunt `output/pdf/cv-profesional-modern.pdf` și `classic`.
+
+Verificări limitate suplimentare: `PYTHONPATH=backend backend/.venv/bin/python
+-m pytest -q backend/tests/test_cv_editor.py` din rădăcina repository-ului.

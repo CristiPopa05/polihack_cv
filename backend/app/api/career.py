@@ -208,9 +208,7 @@ def build_career_router(*, store, user_lock, ai_options):
                         "message": "Mai avem secțiuni de confirmat înainte de finalizarea CV-ului. Poți vedea oricând previzualizarea."
                     },
                 )
-            profile.summary = await agents.prepare_master_summary(
-                profile, **ai_options()
-            )
+            profile = await agents.prepare_master_profile(profile, **ai_options())
             await asyncio.to_thread(
                 store.update_interview, body.user_id, user["history"], profile
             )
