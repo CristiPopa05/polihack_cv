@@ -14,65 +14,13 @@ from .core.config import Settings
 from .schemas import ChatResponse, Experience, JobInput, MasterProfile, TailoredCV
 from .schemas.cv import Schema
 from .services.llm_client import AIOutputError, generate_json
+from .services.profiles import merge_profile
 
 Index = Annotated[int, Field(ge=0)]
 
 
 def _json(value) -> str:
     return json.dumps(value, ensure_ascii=False)
-
-
-def _merge_profile(current: MasterProfile, extracted: MasterProfile) -> MasterProfile:
-    merged = current.model_dump()
-    for key in (
-        "full_name",
-        "email",
-        "phone",
-        "location_preference",
-        "salary_expectation",
-    ):
-        value = getattr(extracted, key).strip()
-        if value:
-            merged[key] = value
-    for key in ("target_roles", "skills", "education"):
-        merged[key] = list(
-            dict.fromkeys(
-                [
-                    *merged[key],
-                    *[v.strip() for v in getattr(extracted, key) if v.strip()],
-                ]
-            )
-        )
-    experiences = [item.model_copy(deep=True) for item in current.experience]
-    for new in extracted.experience:
-        identity = (new.role.casefold(), new.company.casefold(), new.period.casefold())
-        old = next(
-            (
-                item
-                for item in experiences
-                if (
-                    item.role.casefold(),
-                    item.company.casefold(),
-                    item.period.casefold(),
-                )
-                == identity
-            ),
-            None,
-        )
-        if old is None:
-            experiences.append(new.model_copy(deep=True))
-        else:
-            old.highlights = list(dict.fromkeys([*old.highlights, *new.highlights]))
-    merged["experience"] = [item.model_dump() for item in experiences]
-    merged["is_complete"] = bool(
-        merged["target_roles"]
-        and merged["skills"]
-        and any(
-            item.role.strip() and any(h.strip() for h in item.highlights)
-            for item in experiences
-        )
-    )
-    return MasterProfile.model_validate(merged)
 
 
 async def run_interview_step(
@@ -106,7 +54,7 @@ async def run_interview_step(
         ],
         messages=history,
     )
-    return output.agent_reply, _merge_profile(current_profile, output.profile)
+    return output.agent_reply, merge_profile(current_profile, output.profile)
 
 
 class ExperienceSelection(Schema):

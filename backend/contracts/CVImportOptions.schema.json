@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "user_id": {
+      "default": "demo_user",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    },
+    "mode": {
+      "default": "merge",
+      "enum": [
+        "merge",
+        "replace"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "target_roles": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Target Roles",
+      "type": "array"
+    },
+    "location_preference": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Location Preference",
+      "type": "string"
+    },
+    "salary_expectation": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Salary Expectation",
+      "type": "string"
+    }
+  },
+  "title": "CVImportOptions",
+  "type": "object"
+}

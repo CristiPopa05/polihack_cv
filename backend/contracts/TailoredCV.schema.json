@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Experience": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "default": "",
+          "title": "Role",
+          "type": "string"
+        },
+        "company": {
+          "default": "",
+          "title": "Company",
+          "type": "string"
+        },
+        "period": {
+          "default": "",
+          "title": "Period",
+          "type": "string"
+        },
+        "highlights": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Highlights",
+          "type": "array"
+        }
+      },
+      "title": "Experience",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "headline": {
+      "title": "Headline",
+      "type": "string"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "matched_skills": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Matched Skills",
+      "type": "array"
+    },
+    "experience": {
+      "items": {
+        "$ref": "#/$defs/Experience"
+      },
+      "title": "Experience",
+      "type": "array"
+    },
+    "match_score": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Match Score",
+      "type": "integer"
+    },
+    "match_reasoning": {
+      "title": "Match Reasoning",
+      "type": "string"
+    }
+  },
+  "required": [
+    "headline",
+    "summary",
+    "matched_skills",
+    "experience",
+    "match_score",
+    "match_reasoning"
+  ],
+  "title": "TailoredCV",
+  "type": "object"
+}

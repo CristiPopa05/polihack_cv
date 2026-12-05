@@ -28,6 +28,9 @@ All request/response contracts are in Swagger and `app/schemas/`.
 | --- | --- | --- |
 | GET | `/health` | `{"status":"ok"}` |
 | POST | `/api/interview` | `{user_id?, message}` → `{agent_reply, profile}` |
+| POST | `/api/cv/import` | `{user_id?, cv_text, mode?, target_roles?, ...}` → `CVImportResponse` |
+| POST | `/api/cv/upload` | Multipart `file` (PDF/DOCX/TXT) + optional form fields → `CVImportResponse` |
+| PUT | `/api/cv/profile` | `{user_id?, profile: MasterProfile}` → `CVImportResponse`, no AI call |
 | POST | `/api/tailor-job` | `{user_id?, job_id, title, company, description}` → `TailoredCV` |
 | POST | `/api/answer-questions` | `{user_id?, questions: string[]}` → `{answers: Record<string,string>}` |
 | GET | `/api/dashboard/{user_id}` | `{profile, applications}` |
@@ -54,6 +57,86 @@ returns 409 on tailoring. Invalid AI output returns 502 without saving changes.
 Provider/configuration/storage failures return 502 or 503 without exposing secrets.
 CORS permits all origins, headers and methods, with credentials disabled.
 This local demo has **no authentication**: `user_id` is an identifier, not access control.
+
+## Start from an existing CV
+
+Three entry paths save the same master profile used by `/api/tailor-job`:
+
+1. Paste CV text with `POST /api/cv/import` (JSON).
+2. Upload a PDF, DOCX or TXT using `POST /api/cv/upload` (`multipart/form-data`).
+3. Enter/edit structured JSON with `PUT /api/cv/profile`, which works without an AI key.
+
+Run the examples below from `backend/`:
+
+```sh
+# Paste an existing CV as JSON, with optional desired roles/preferences.
+curl http://127.0.0.1:8000/api/cv/import \
+  -H 'Content-Type: application/json' --data-binary @examples/cv_import.request.json
+
+# Or upload a file. Repeat target_roles for multiple desired roles.
+# Let curl/browser set the multipart Content-Type and boundary automatically.
+curl http://127.0.0.1:8000/api/cv/upload \
+  -F 'file=@examples/cv_sample.txt' \
+  -F 'user_id=demo_user' -F 'mode=merge' \
+  -F 'target_roles=Backend Python Developer'
+
+# Or save/review the full JSON profile, without asking AI to parse it.
+curl -X PUT http://127.0.0.1:8000/api/cv/profile \
+  -H 'Content-Type: application/json' --data-binary @examples/profile_save.request.json
+
+# Then use the same user_id to personalize for each job.
+curl http://127.0.0.1:8000/api/tailor-job \
+  -H 'Content-Type: application/json' --data-binary @examples/tailor_job.request.json
+```
+
+Text import/upload accepts `mode="merge"` (default) or `mode="replace"`.
+Merge keeps existing facts and interview history, adding extracted details;
+nonempty imported scalar fields update existing values. Replace replaces the
+profile and clears interview history. `PUT /api/cv/profile` also replaces the
+full profile and clears history, preventing old chat statements from restoring
+facts the user manually removed. All three paths retain saved application snapshots.
+Failures leave the stored profile unchanged. Original uploaded files are not retained.
+
+Optional `target_roles`, `location_preference`, and `salary_expectation` describe
+the user's stated preferences. An old job title/residence/salary is not treated
+as a desired role/location/salary. If a desired role is missing from the CV,
+provide it explicitly or continue via `/api/interview`.
+
+The response contains `profile`, `source`, `missing_fields`, and `warnings`.
+`missing_fields` lists fields required for tailoring: `target_roles`, `skills`,
+and/or `experience`. `is_complete` is always computed by the server, including
+for JSON profiles. Review extracted facts, then edit the full profile with PUT
+or continue the interview. Tailoring does not overwrite the master profile.
+
+Uploads: maximum 5 MiB, 30 PDF pages, 60000 extracted characters, and 20 MiB
+expanded DOCX content. TXT must be UTF-8 (a BOM is accepted). Encrypted PDFs,
+corrupt documents and empty files are rejected. Scanned/image-only PDFs need
+OCR or pasted text; OCR is not included in this MVP. DOCX extraction includes
+paragraphs, tables and standard header/footer text; it does not OCR images or
+read floating text boxes. PDF extraction follows the document's text layer.
+An extension/format mismatch is rejected by the corresponding parser.
+
+File errors use HTTP 413 (too large), 415 (unsupported type), or 422 (unreadable,
+encrypted, missing text or unrecognized CV). Invalid AI fields still return 502.
+
+### JSON contracts for the frontend
+
+`examples/` contains 11 complete fictional JSON request/response examples for
+import, manual editing, upload responses, incomplete profiles, tailoring,
+dashboard and form answers, plus a TXT CV. Upload itself uses multipart,
+not a JSON file field. The `tailor_job.response.json` score is illustrative;
+actual AI extraction, scoring and ordering may vary.
+
+`contracts/` contains 12 standalone JSON Schemas (Draft 2020-12) and
+`openapi.json`, including the upload multipart schema. Swagger publishes the
+same contracts. Regenerate after changing public schemas/routes:
+
+```sh
+python scripts/export_contracts.py
+```
+
+Tests validate examples against Pydantic and check exports against current
+models/OpenAPI so frontend contracts cannot silently drift.
 
 ## Truthfulness and AI output
 

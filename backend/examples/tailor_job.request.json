@@ -1,0 +1,7 @@
+{
+  "user_id": "demo_user",
+  "job_id": "python-001",
+  "title": "Junior Python Backend Developer",
+  "company": "Example Hiring",
+  "description": "Căutăm dezvoltator Python pentru API-uri REST cu FastAPI și SQL. Docker este un avantaj."
+}

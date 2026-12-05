@@ -1,0 +1,8 @@
+{
+  "user_id": "demo_user",
+  "cv_text": "Ana Popescu\nEmail: ana@example.com\nRol dorit: Backend Python Developer\nPreferință locație: Remote România\nSalariu dorit: 2000 EUR / lună\nCompetențe: Python, FastAPI, SQL\nBackend Developer Intern, Example Software, iulie 2025 – septembrie 2025\n- Am construit un API REST cu Python și FastAPI pentru 20 de utilizatori.\n- Am scris interogări SQL pentru rapoarte interne.\nEducație: Universitatea Tehnică — Informatică, 2023–2027",
+  "mode": "merge",
+  "target_roles": [
+    "Backend Python Developer"
+  ]
+}

@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Application": {
+      "additionalProperties": false,
+      "properties": {
+        "job_data": {
+          "$ref": "#/$defs/JobInput"
+        },
+        "tailored_cv": {
+          "$ref": "#/$defs/TailoredCV"
+        },
+        "status": {
+          "default": "ready",
+          "enum": [
+            "ready",
+            "applied",
+            "interview",
+            "rejected"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_data",
+        "tailored_cv"
+      ],
+      "title": "Application",
+      "type": "object"
+    },
+    "Experience": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "default": "",
+          "title": "Role",
+          "type": "string"
+        },
+        "company": {
+          "default": "",
+          "title": "Company",
+          "type": "string"
+        },
+        "period": {
+          "default": "",
+          "title": "Period",
+          "type": "string"
+        },
+        "highlights": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Highlights",
+          "type": "array"
+        }
+      },
+      "title": "Experience",
+      "type": "object"
+    },
+    "JobInput": {
+      "additionalProperties": false,
+      "properties": {
+        "user_id": {
+          "default": "demo_user",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "User Id",
+          "type": "string"
+        },
+        "job_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Job Id",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "company": {
+          "minLength": 1,
+          "title": "Company",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 60000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "title",
+        "company",
+        "description"
+      ],
+      "title": "JobInput",
+      "type": "object"
+    },
+    "MasterProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "full_name": {
+          "default": "",
+          "title": "Full Name",
+          "type": "string"
+        },
+        "email": {
+          "default": "",
+          "title": "Email",
+          "type": "string"
+        },
+        "phone": {
+          "default": "",
+          "title": "Phone",
+          "type": "string"
+        },
+        "target_roles": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Target Roles",
+          "type": "array"
+        },
+        "location_preference": {
+          "default": "",
+          "title": "Location Preference",
+          "type": "string"
+        },
+        "salary_expectation": {
+          "default": "",
+          "title": "Salary Expectation",
+          "type": "string"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "experience": {
+          "items": {
+            "$ref": "#/$defs/Experience"
+          },
+          "title": "Experience",
+          "type": "array"
+        },
+        "education": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Education",
+          "type": "array"
+        },
+        "is_complete": {
+          "default": false,
+          "title": "Is Complete",
+          "type": "boolean"
+        }
+      },
+      "title": "MasterProfile",
+      "type": "object"
+    },
+    "TailoredCV": {
+      "additionalProperties": false,
+      "properties": {
+        "headline": {
+          "title": "Headline",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "matched_skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched Skills",
+          "type": "array"
+        },
+        "experience": {
+          "items": {
+            "$ref": "#/$defs/Experience"
+          },
+          "title": "Experience",
+          "type": "array"
+        },
+        "match_score": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Match Score",
+          "type": "integer"
+        },
+        "match_reasoning": {
+          "title": "Match Reasoning",
+          "type": "string"
+        }
+      },
+      "required": [
+        "headline",
+        "summary",
+        "matched_skills",
+        "experience",
+        "match_score",
+        "match_reasoning"
+      ],
+      "title": "TailoredCV",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "profile": {
+      "$ref": "#/$defs/MasterProfile"
+    },
+    "applications": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Application"
+      },
+      "title": "Applications",
+      "type": "object"
+    }
+  },
+  "required": [
+    "profile",
+    "applications"
+  ],
+  "title": "DashboardResponse",
+  "type": "object"
+}

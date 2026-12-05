@@ -86,7 +86,9 @@ def test_health_docs_cors_and_missing_key(api):
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/docs").status_code == 200
     spec = client.get("/openapi.json").json()
-    assert len(spec["paths"]) == 5
+    assert {"/api/cv/import", "/api/cv/upload", "/api/cv/profile"} <= spec[
+        "paths"
+    ].keys()
     assert "DashboardResponse" in spec["components"]["schemas"]
     response = client.options(
         "/api/interview",

@@ -5,7 +5,7 @@ Repository: https://github.com/CristiPopa05/polihack_cv
 
 1. SCOPUL IMPLEMENTĂRII
 
-Backend MVP pentru construirea unui profil prin interviu AI, personalizarea
+Backend MVP pentru construirea unui profil prin interviu AI sau import CV, personalizarea
 CV-ului pentru un job și pregătirea răspunsurilor la întrebări de aplicare.
 S-a păstrat structura backend/app existentă. Fișierele inițiale erau goale.
 Promptul ulterior al utilizatorului înlocuiește stack-ul și contractele backend
@@ -89,7 +89,7 @@ tests/test_backend.py         — teste automate
 
 7. VERIFICĂRI
 
-- 27 de teste automate, cu mock Anthropic și storage temporar.
+- 59 de teste automate, cu mock Anthropic și storage temporar (27 inițiale + 32 pentru import și contracte).
 - Teste pentru CORS, Swagger, validarea inputului, lipsa cheii API, păstrarea
   profilului, izolarea utilizatorilor și fluxul interviu → CV → răspunsuri.
 - Teste pentru referințe AI invalide, răspunsuri trunchiate, erori de furnizor,
@@ -126,7 +126,7 @@ aplicației, deoarece configurația și clientul sunt inițializate la pornire.
 
 9. LIMITE ȘI PREDARE CĂTRE COLEGI
 
-Frontend-ul, autentificarea, upload-ul CV-urilor, descoperirea joburilor,
+Frontend-ul, autentificarea, descoperirea joburilor,
 generarea PDF și trimiterea efectivă a aplicărilor nu sunt implementate aici.
 Statusul ready înseamnă pregătit, nu aplicat.
 user_id este un identificator de demo, fără autentificare sau control de acces.
@@ -137,3 +137,38 @@ app/services/pdf_generator.py, app/services/job_search.py și app/api/jobs.py.
 Colegii pot importa MasterProfile, JobInput și TailoredCV din app.schemas,
 și JsonStore/get_user/update_interview/save_application din app.storage.
 Routerele viitoare se înregistrează în app/main.py.
+
+10. EXTENSIE: INTRODUCEREA UNUI CV EXISTENT
+
+- POST /api/cv/import: primește JSON cu cv_text și opțional user_id, mode,
+  target_roles, location_preference și salary_expectation.
+- POST /api/cv/upload: primește multipart/form-data cu file (PDF/DOCX/TXT),
+  plus aceleași opțiuni. target_roles se repetă pentru mai multe roluri.
+- PUT /api/cv/profile: primește JSON cu user_id și profilul structurat;
+  permite introducerea/corectarea directă, fără apel AI.
+- Toate intrările salvează același MasterProfile folosit de /api/tailor-job.
+- Răspuns comun: profile, source, missing_fields, warnings.
+- Completitudinea este calculată pe server; rolurile dorite lipsă nu sunt
+  ghicite din funcțiile ocupate anterior. Utilizatorul poate continua interviul.
+- Importul merge adaugă date și păstrează istoricul. Importul replace și PUT
+  înlocuiesc profilul și golesc istoricul, păstrând aplicațiile salvate anterior.
+- Nu se salvează fișierele originale. Erorile nu modifică profilul existent.
+- PDF/DOCX/TXT: maximum 5 MiB, 30 pagini PDF, 60000 caractere extrase și
+  20 MiB conținut DOCX decomprimat. PDF-urile scanate necesită OCR sau text
+  introdus separat; OCR nu este implementat. Sunt respinse fișierele goale,
+  corupte, tipurile nesuportate și PDF-urile criptate.
+- DOCX: se extrag paragrafe, tabele și text din antete/subsoluri standard.
+  Imaginile și casetele de text flotante nu sunt citite automat.
+- Dependențe adăugate: python-multipart, pypdf și python-docx.
+- Importul AI folosește același SDK oficial, tool_choice forțat și validare
+  Pydantic ca ceilalți agenți, fără inventarea datelor absente din CV.
+- Regulile comune de completitudine/merge sunt în app/services/profiles.py.
+- Schemele noi sunt în app/schemas/import_cv.py; routerul este în app/api/cv.py,
+  iar extracția și parsarea sunt în app/services/cv_parser.py.
+- backend/examples/: 11 exemple JSON complete și un CV TXT fictiv.
+- backend/contracts/: 12 JSON Schemas și openapi.json pentru frontend.
+- Regenerare contracte din backend/: python scripts/export_contracts.py.
+- Testele verifică și compatibilitatea exemplelor și exporturilor JSON cu API-ul.
+- Verificare HTTP cu Anthropic real: import text → tailoring, păstrarea profilului
+  Master, salvare manuală JSON, upload DOCX și păstrarea aplicațiilor după replace.
+  Utilizatorul temporar folosit pentru verificare a fost eliminat.

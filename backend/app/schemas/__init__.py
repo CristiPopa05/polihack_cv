@@ -7,11 +7,20 @@ from .cv import (
     HistoryMessage,
     MasterProfile,
 )
+from .import_cv import (
+    CVImportOptions,
+    CVImportRequest,
+    CVImportResponse,
+    ProfileSaveRequest,
+)
 from .job import JobInput
 from .tailor import Application, DashboardResponse, TailoredCV
 
 __all__ = [
     "Application",
+    "CVImportOptions",
+    "CVImportRequest",
+    "CVImportResponse",
     "ChatRequest",
     "ChatResponse",
     "DashboardResponse",
@@ -21,5 +30,6 @@ __all__ = [
     "HistoryMessage",
     "JobInput",
     "MasterProfile",
+    "ProfileSaveRequest",
     "TailoredCV",
 ]

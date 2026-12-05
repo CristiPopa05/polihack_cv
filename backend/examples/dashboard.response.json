@@ -1,0 +1,66 @@
+{
+  "profile": {
+    "full_name": "Ana Popescu",
+    "email": "ana@example.com",
+    "phone": "",
+    "target_roles": [
+      "Backend Python Developer"
+    ],
+    "location_preference": "Remote România",
+    "salary_expectation": "2000 EUR / lună",
+    "skills": [
+      "Python",
+      "FastAPI",
+      "SQL"
+    ],
+    "experience": [
+      {
+        "role": "Backend Developer Intern",
+        "company": "Example Software",
+        "period": "iulie 2025 – septembrie 2025",
+        "highlights": [
+          "Am construit un API REST cu Python și FastAPI pentru 20 de utilizatori.",
+          "Am scris interogări SQL pentru rapoarte interne."
+        ]
+      }
+    ],
+    "education": [
+      "Universitatea Tehnică — Informatică, 2023–2027"
+    ],
+    "is_complete": true
+  },
+  "applications": {
+    "python-001": {
+      "job_data": {
+        "user_id": "demo_user",
+        "job_id": "python-001",
+        "title": "Junior Python Backend Developer",
+        "company": "Example Hiring",
+        "description": "Căutăm dezvoltator Python pentru API-uri REST cu FastAPI și SQL. Docker este un avantaj."
+      },
+      "tailored_cv": {
+        "headline": "Backend Python Developer",
+        "summary": "Backend Python Developer\nPython, FastAPI, SQL\nAm construit un API REST cu Python și FastAPI pentru 20 de utilizatori.",
+        "matched_skills": [
+          "Python",
+          "FastAPI",
+          "SQL"
+        ],
+        "experience": [
+          {
+            "role": "Backend Developer Intern",
+            "company": "Example Software",
+            "period": "iulie 2025 – septembrie 2025",
+            "highlights": [
+              "Am construit un API REST cu Python și FastAPI pentru 20 de utilizatori.",
+              "Am scris interogări SQL pentru rapoarte interne."
+            ]
+          }
+        ],
+        "match_score": 78,
+        "match_reasoning": "Experiența cu Python, FastAPI și SQL este relevantă; Docker nu este menționat în profil."
+      },
+      "status": "ready"
+    }
+  }
+}

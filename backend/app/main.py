@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import agents
+from .api.cv import build_cv_router
 from .core.config import Settings
 from .schemas import (
     ChatRequest,
@@ -21,7 +22,9 @@ from .schemas import (
     MasterProfile,
     TailoredCV,
 )
+from .services.cv_parser import CVImportError
 from .services.llm_client import AIOutputError, AIUnavailable
+from .services.profiles import missing_fields
 from .storage import JsonStore, StorageError
 
 
@@ -80,6 +83,16 @@ def create_app(
         return JSONResponse(
             status_code=status, content={"detail": {"code": code, "message": message}}
         )
+
+    app.include_router(
+        build_cv_router(
+            store=app.state.store, user_lock=user_lock, ai_options=ai_options
+        )
+    )
+
+    @app.exception_handler(CVImportError)
+    async def cv_import_error(_request: Request, exc: CVImportError):
+        return error(exc.status_code, exc.code, str(exc))
 
     @app.exception_handler(AIUnavailable)
     async def unavailable(_request: Request, exc: AIUnavailable):
@@ -141,14 +154,7 @@ def create_app(
         async with user_lock(body.user_id):
             user = await asyncio.to_thread(app.state.store.get_user, body.user_id)
             profile = MasterProfile.model_validate(user["profile"])
-            if not (
-                profile.target_roles
-                and profile.skills
-                and any(
-                    item.role.strip() and any(h.strip() for h in item.highlights)
-                    for item in profile.experience
-                )
-            ):
+            if missing_fields(profile):
                 return error(
                     409,
                     "profile_incomplete",

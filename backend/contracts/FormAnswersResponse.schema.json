@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "answers": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Answers",
+      "type": "object"
+    }
+  },
+  "required": [
+    "answers"
+  ],
+  "title": "FormAnswersResponse",
+  "type": "object"
+}

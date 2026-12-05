@@ -1,0 +1,38 @@
+{
+  "profile": {
+    "full_name": "Ana Popescu",
+    "email": "ana@example.com",
+    "phone": "",
+    "target_roles": [],
+    "location_preference": "Remote România",
+    "salary_expectation": "2000 EUR / lună",
+    "skills": [
+      "Python",
+      "FastAPI",
+      "SQL"
+    ],
+    "experience": [
+      {
+        "role": "Backend Developer Intern",
+        "company": "Example Software",
+        "period": "iulie 2025 – septembrie 2025",
+        "highlights": [
+          "Am construit un API REST cu Python și FastAPI pentru 20 de utilizatori.",
+          "Am scris interogări SQL pentru rapoarte interne."
+        ]
+      }
+    ],
+    "education": [
+      "Universitatea Tehnică — Informatică, 2023–2027"
+    ],
+    "is_complete": false
+  },
+  "source": "text",
+  "missing_fields": [
+    "target_roles"
+  ],
+  "warnings": [
+    "Review extracted facts before using the profile for applications.",
+    "Complete the missing fields in the JSON profile or continue via /api/interview before tailoring."
+  ]
+}

@@ -1,0 +1,10 @@
+Ana Popescu
+Email: ana@example.com
+Rol dorit: Backend Python Developer
+Preferință locație: Remote România
+Salariu dorit: 2000 EUR / lună
+Competențe: Python, FastAPI, SQL
+Backend Developer Intern, Example Software, iulie 2025 – septembrie 2025
+- Am construit un API REST cu Python și FastAPI pentru 20 de utilizatori.
+- Am scris interogări SQL pentru rapoarte interne.
+Educație: Universitatea Tehnică — Informatică, 2023–2027
