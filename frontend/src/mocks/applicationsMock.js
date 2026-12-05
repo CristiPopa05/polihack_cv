@@ -1,0 +1,48 @@
+export const INITIAL_APPLICATION_HISTORY = [
+  {
+    id: 'app_hist_01',
+    jobId: 'job_hist_1',
+    jobTitle: 'Junior React Developer',
+    company: 'ClujPay Systems',
+    platform: 'LinkedIn',
+    channel: 'email',
+    applyTarget: 'jobs@clujpay.ro',
+    fileName: 'CV_Alex_Popescu_ClujPay.pdf',
+    matchScore: 91,
+    status: 'Trimis',
+    sentAt: 'Ieri, 14:22',
+    message:
+      'Bună echipa ClujPay, vă trimit CV-ul meu pentru poziția de Junior React Developer. Am experiență practică pe interfețe mobile și integrări REST.',
+  },
+  {
+    id: 'app_hist_02',
+    jobId: 'job_hist_2',
+    jobTitle: 'Frontend Intern (Mobile Web)',
+    company: 'EvoDesk Romania',
+    platform: 'Hipo',
+    channel: 'platform',
+    applyTarget: 'Hipo — Aplicare automată',
+    fileName: 'CV_Alex_Popescu_EvoDesk.pdf',
+    matchScore: 87,
+    status: 'În așteptare',
+    sentAt: 'Acum 2 zile',
+    message:
+      'Salutare! Aplic cu drag pentru programul de internship Frontend la EvoDesk. Atașez portofoliul și CV-ul actualizat.',
+  },
+  {
+    id: 'app_hist_03',
+    jobId: 'job_hist_3',
+    jobTitle: 'Junior Web Engineer',
+    company: 'DaciaDigital Hub',
+    platform: 'BestJobs',
+    channel: 'email',
+    applyTarget: 'recrutare@daciadigital.ro',
+    fileName: 'CV_Alex_Popescu_DaciaDigital.pdf',
+    matchScore: 82,
+    status: 'Eroare',
+    errorReason: 'Serverul SMTP al destinatarului nu a răspuns la timp. Poți reîncerca acum.',
+    sentAt: 'Acum 3 zile',
+    message:
+      'Bună ziua, sunt interesat de rolul Junior Web Engineer și atașez CV-ul adaptat cerințelor echipei.',
+  },
+];

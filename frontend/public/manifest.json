@@ -1,0 +1,19 @@
+{
+  "name": "JobPilot AI — Agentul tău de carieră",
+  "short_name": "JobPilot AI",
+  "description": "Construiește-ți CV-ul, descoperă joburi potrivite, personalizează natural și aplică automat.",
+  "start_url": "/cv",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F2EB",
+  "theme_color": "#2A7B6F",
+  "lang": "ro",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
