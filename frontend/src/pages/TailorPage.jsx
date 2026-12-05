@@ -1,18 +1,21 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Briefcase,
-  Download,
   Loader2,
+  RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
 import { useApp } from '@/context/AppContext';
-
+const PDFPreview = lazy(() =>
+  import('@/components/PDFPreview').then((module) => ({
+    default: module.PDFPreview,
+  }))
+);
 export function TailorPage() {
   const {
     jobs,
@@ -20,141 +23,132 @@ export function TailorPage() {
     tailoredByJobId,
     tailoringLoading,
     generateTailoredForSelected,
-    prepareApplicationQueue,
+    preparePersonalApplication,
   } = useApp();
   const [selected, setSelected] = useState('');
+  const [preparing, setPreparing] = useState(false);
   const navigate = useNavigate();
-  const activeId = selectedJobIds.includes(selected)
-    ? selected
-    : selectedJobIds[0];
+  const ids = selectedJobIds.length
+    ? selectedJobIds
+    : Object.keys(tailoredByJobId);
+  const activeId = ids.includes(selected) ? selected : ids[0];
   const tailored = tailoredByJobId[activeId];
-  const generate = () => generateTailoredForSelected().catch(() => {});
-  const download = () => {
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(tailored.backendCV, null, 2)], {
-        type: 'application/json',
-      })
-    );
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = tailored.fileName;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const generate = (force = false) =>
+    generateTailoredForSelected(ids, force).catch(() => {});
+  const prepare = async () => {
+    setPreparing(true);
+    try {
+      await preparePersonalApplication(activeId);
+      navigate('/apply');
+    } catch {
+      /* Shared error. */
+    } finally {
+      setPreparing(false);
+    }
   };
   return (
     <MobileShell>
       <div className="flex flex-col gap-4">
-        <h1 className="font-display text-2xl font-extrabold">
-          CV-uri personalizate
-        </h1>
-        <p className="text-base text-[#5C6660]">
-          Informații selectate din profilul tău pentru fiecare anunț. Profilul
-          Master rămâne neschimbat.
-        </p>
-        {!selectedJobIds.length ? (
-          <Button3D onClick={() => navigate('/jobs')} fullWidth>
-            <Briefcase />
-            Alege joburi din listă
+        <div>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#2A7B6F]">
+            Experiența ta, pusă în context
+          </p>
+          <h1 className="font-display text-2xl font-extrabold">
+            CV adaptat pentru fiecare job
+          </h1>
+          <p className="mt-2 text-base text-[#5C6660]">
+            Agentul folosește faptele confirmate și exprimarea ta. Verifică
+            rezultatul exact în PDF înainte de aplicare.
+          </p>
+        </div>
+        {!ids.length ? (
+          <Button3D fullWidth onClick={() => navigate('/jobs')}>
+            <Briefcase className="size-5" />
+            Găsește joburi potrivite
           </Button3D>
         ) : (
           <>
             <div className="flex flex-wrap gap-2">
-              {selectedJobIds.map((id) => (
+              {ids.map((id) => (
                 <Button3D
                   key={id}
                   size="sm"
                   variant={id === activeId ? 'primary' : 'surface'}
                   onClick={() => setSelected(id)}
                 >
-                  {jobs.find((job) => job.id === id)?.company || id}
+                  {tailoredByJobId[id]?.company ||
+                    jobs.find((job) => job.id === id)?.company ||
+                    'Job selectat'}
                 </Button3D>
               ))}
             </div>
             {tailoringLoading && (
-              <p role="status" className="flex items-center gap-2">
+              <p role="status" className="flex items-center gap-2 text-sm">
                 <Loader2 className="size-5 animate-spin" />
-                Se personalizează CV-ul…
+                Adaptăm CV-ul și verificăm afirmațiile…
               </p>
             )}
             {!tailored ? (
               <Button3D
                 fullWidth
                 disabled={tailoringLoading}
-                onClick={generate}
+                onClick={() => generate()}
               >
-                Generează CV-urile lipsă
+                Generează CV-urile selectate
               </Button3D>
             ) : (
               <>
-                <Card>
-                  <CardContent className="flex flex-col gap-3 pt-5">
-                    <h2 className="font-display text-lg font-bold">
-                      {tailored.jobTitle} · {tailored.company}
-                    </h2>
-                    <div className="flex flex-wrap gap-2">
-                      <Badge variant="lavender">
-                        Scor AI: {tailored.afterScore}%
-                      </Badge>
-                      <Badge variant="neutral">
-                        Estimare inițială: {tailored.beforeScore}%
-                      </Badge>
-                    </div>
-                    <p className="text-sm text-[#5C6660]">
-                      {tailored.matchReasoning}
-                    </p>
-                    <p className="flex items-start gap-2 text-sm text-[#2A7B6F]">
-                      <ShieldCheck className="size-5 shrink-0" />
-                      Realizările provin din profil. Scorul este o estimare,
-                      fără garanții de angajare.
-                    </p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="flex flex-col gap-4 pt-5">
-                    <h2 className="font-display font-bold">
-                      Rezumat personalizat
-                    </h2>
-                    <p className="whitespace-pre-wrap text-base">
-                      {tailored.naturalSummary}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {tailored.emphasizedSkills.map((skill) => (
-                        <Badge key={skill}>{skill}</Badge>
-                      ))}
-                    </div>
-                    <h2 className="font-display font-bold">
-                      Experiență și realizări relevante
-                    </h2>
-                    {tailored.adaptedHighlights.map((item) => (
-                      <div
-                        key={item.id}
-                        className="rounded-2xl border border-[#E4DFD3] p-3"
-                      >
-                        <h3 className="text-sm font-bold text-[#2A7B6F]">
-                          {item.section}
-                        </h3>
-                        <p className="mt-1 text-base">{item.naturalText}</p>
-                      </div>
-                    ))}
-                    <p className="text-sm text-[#5C6660]">
-                      Pentru corecturi, editează profilul Master și generează
-                      din nou. Exportul PDF va fi adăugat separat.
-                    </p>
-                  </CardContent>
-                </Card>
-                <Button3D variant="surface" onClick={download} fullWidth>
-                  <Download className="size-5" />
-                  Descarcă CV-ul (JSON)
+                <section className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4">
+                  <h2 className="font-display text-lg font-bold">
+                    {tailored.jobTitle}
+                  </h2>
+                  <p className="text-sm font-bold text-[#2A7B6F]">
+                    {tailored.company}
+                  </p>
+                  <Badge variant="lavender">
+                    Potrivire evaluată de AI: {tailored.afterScore}%
+                  </Badge>
+                  <p className="text-sm leading-relaxed text-[#5C6660]">
+                    {tailored.matchReasoning}
+                  </p>
+                  <p className="flex items-start gap-2 text-xs text-[#5C6660]">
+                    <ShieldCheck className="size-4 shrink-0 text-[#2A7B6F]" />
+                    Scorul explică relevanța profilului, fără să promită
+                    angajarea. Datele neconfirmate nu sunt adăugate în CV.
+                  </p>
+                </section>
+                <Suspense
+                  fallback={
+                    <p className="text-sm">Se încarcă previzualizarea…</p>
+                  }
+                >
+                  <PDFPreview
+                    jobId={activeId}
+                    refreshKey={tailored.backendCV.summary}
+                  />
+                </Suspense>
+                <Button3D
+                  fullWidth
+                  disabled={preparing || tailoringLoading}
+                  onClick={prepare}
+                >
+                  {preparing ? (
+                    <Loader2 className="size-5 animate-spin" />
+                  ) : (
+                    <ArrowRight className="size-5" />
+                  )}
+                  {preparing
+                    ? 'Scriem candidatura în stilul tău…'
+                    : 'Pregătește candidatura pentru acest job'}
                 </Button3D>
                 <Button3D
                   fullWidth
-                  onClick={() => {
-                    prepareApplicationQueue();
-                    navigate('/apply');
-                  }}
+                  variant="surface"
+                  disabled={tailoringLoading}
+                  onClick={() => generate(true)}
                 >
-                  Pregătește aplicarea
-                  <ArrowRight className="size-5" />
+                  <RefreshCw className="size-4" />
+                  Regenerează din profilul actual
                 </Button3D>
               </>
             )}

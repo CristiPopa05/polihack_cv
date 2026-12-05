@@ -197,3 +197,52 @@ Routerele viitoare se înregistrează în app/main.py.
   export JSON, răspunsuri AI și reload, fără erori JavaScript sau overflow orizontal.
   Profilul de verificare a fost eliminat.
 - Ghid de pornire și limite curente: frontend/README.md.
+
+12. REVIZIE LOCALĂ — AI ÎNAINTE, PDF ȘI PIAȚA DIN ROMÂNIA
+
+Cererea utilizatorului: fără commit/push și fără o suită mare de teste.
+
+- Prima întrebare este generată de AI la deschiderea profilului; conversația
+  este salvată și reluată. Importul unui CV declanșează întrebări de clarificare.
+- Profilul include industria, tipul programului, disponibilitatea, limbi,
+  certificări și situația experienței; sunt acceptați candidații la primul job.
+- Au fost eliminate catalogul demonstrativ, butoanele demo și formularul
+  Adaugă anunț de job din fluxul principal. Interfața nu mai presupune IT.
+- Anunțuri publice reale: Hipo și BestJobs; anunțuri recente eJobs din RSS.
+  LinkedIn este căutare pe platformă, fără a simula acces API autorizat.
+- Descrierile complete sunt preluate doar dacă sunt public accesibile.
+  Nu se ocolesc blocări sau conturi; nu se inventează rezultate lipsă.
+- PDF real în aplicație: două template-uri, zoom pe mobil, descărcare,
+  versiune Master și versiune personalizată pe anunț. Diacritice verificate.
+- Fragmentele de limbaj ale utilizatorului sunt păstrate ca writing_samples.
+  Rezumatul și candidatura folosesc acel stil, cu verificare factuală suplimentară.
+  Nu se promite că un text este nedetectabil de instrumente AI.
+- Formularul generic de întrebări de la Aplicări a fost înlocuit cu pachetul
+  personal pentru angajator: CV PDF, mesaj și link spre anunțul original.
+- Trimiterea se finalizează de utilizator pe platformă. Statusul se schimbă
+  numai prin confirmare manuală, fără emailuri sau aplicări trimise automat.
+- Verificări limitate: lint, compilare, build, 3 PDF-uri randate și inspectate,
+  un flux real prin browser mobil și o verificare a zoom-ului PDF.
+  Profilul de verificare a fost fictiv și a fost eliminat după verificare.
+- Aplicația rămâne un spațiu de lucru local. Pentru un serviciu public sunt
+  necesare autentificare și control de acces; acestea nu au fost declarate finalizate.
+- Această revizie NU este comisă sau publicată pe vreun branch.
+
+13. ÎNTREBĂRI PREDEFINITE, PROGRES ȘI DESIGN CV
+
+- 8 etape: contact, rol/locație, experiență, proiecte, voluntariat, studii,
+  competențe, preferințe. Câmpuri validate pentru nume/email/telefon și locație.
+- AI-ul formulează întrebări de detaliu în etapele narative; organizația este
+  cerută pentru voluntariat. Primul job și secțiunile neaplicabile sunt acceptate.
+- Bara arată procentul real și etapele rămase; sugestiile de competențe nu sunt
+  adăugate automat. Competențe proprii și limbi opționale.
+- La completare, rezumat scurt verificat factual, apoi previzualizare PDF.
+  Template-uri Modern/Classic revizuite, organizații/perioade distincte, footer.
+- Ghid dedicat agentului în .agents/skills/jobpilot-career-agent/SKILL.md și
+  reguli încărcate de AI din backend/app/knowledge/career_quality.md.
+- Contracte actualizate: 19 scheme JSON și OpenAPI.
+- Verificări limitate: lint frontend/backend, compilare Python, build frontend,
+  două cazuri mobile cu API interceptat și un parcurs mobil cu AI real.
+  Ambele PDF-uri au fost randate și inspectate vizual; diacritice corecte.
+- Profilul fictiv folosit la verificare a fost eliminat individual.
+- Fără commit sau push. Serverele locale rămân pe porturile 8000 și 5173.

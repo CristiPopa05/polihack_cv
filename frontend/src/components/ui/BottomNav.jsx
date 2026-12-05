@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils';
 import { useApp } from '@/context/AppContext';
 
 const NAV_ITEMS = [
-  { to: '/cv', label: 'CV', icon: FileText },
+  { to: '/cv', label: 'Profil & CV', icon: FileText },
   { to: '/jobs', label: 'Joburi', icon: Briefcase },
-  { to: '/tailor', label: 'Adaptare', icon: Wand2 },
+  { to: '/tailor', label: 'CV pentru job', icon: Wand2 },
   { to: '/apply', label: 'Aplicări', icon: Send },
 ];
 

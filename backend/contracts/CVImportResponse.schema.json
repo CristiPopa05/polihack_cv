@@ -8,7 +8,8 @@
           "default": "work",
           "enum": [
             "work",
-            "project"
+            "project",
+            "volunteer"
           ],
           "title": "Kind",
           "type": "string"
@@ -106,6 +107,81 @@
           },
           "title": "Education",
           "type": "array"
+        },
+        "industry": {
+          "default": "",
+          "title": "Industry",
+          "type": "string"
+        },
+        "work_mode": {
+          "default": "",
+          "title": "Work Mode",
+          "type": "string"
+        },
+        "employment_type": {
+          "default": "",
+          "title": "Employment Type",
+          "type": "string"
+        },
+        "availability": {
+          "default": "",
+          "title": "Availability",
+          "type": "string"
+        },
+        "languages": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Languages",
+          "type": "array"
+        },
+        "certifications": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Certifications",
+          "type": "array"
+        },
+        "experience_status": {
+          "default": "unknown",
+          "enum": [
+            "unknown",
+            "none",
+            "some"
+          ],
+          "title": "Experience Status",
+          "type": "string"
+        },
+        "writing_samples": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Writing Samples",
+          "type": "array"
+        },
+        "reviewed_sections": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reviewed Sections",
+          "type": "array"
+        },
+        "section_outcomes": {
+          "additionalProperties": {
+            "enum": [
+              "confirmed",
+              "none",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "title": "Section Outcomes",
+          "type": "object"
+        },
+        "interview_plan_version": {
+          "default": 0,
+          "title": "Interview Plan Version",
+          "type": "integer"
         },
         "is_complete": {
           "default": false,

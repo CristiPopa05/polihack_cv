@@ -1,117 +1,213 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, Loader2 } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Check,
+  Copy,
+  FileText,
+  Loader2,
+  Mail,
+} from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/input';
 import { useApp } from '@/context/AppContext';
-
+import { pdfDownloadUrl } from '@/services/api';
+const PDFPreview = lazy(() =>
+  import('@/components/PDFPreview').then((module) => ({
+    default: module.PDFPreview,
+  }))
+);
+const LABELS = {
+  ready: 'Pregătită',
+  applied: 'Trimisă de tine',
+  interview: 'Interviu',
+  rejected: 'Închisă',
+};
 export function ApplyPage() {
-  const { applicationHistory, applyQueue, requestAnswers } = useApp();
+  const {
+    user,
+    applicationHistory,
+    preparePersonalApplication,
+    markApplication,
+  } = useApp();
+  const [busy, setBusy] = useState('');
+  const [viewPdf, setViewPdf] = useState('');
+  const [copied, setCopied] = useState('');
+  const [clipboardError, setClipboardError] = useState('');
   const navigate = useNavigate();
-  const [questions, setQuestions] = useState(
-    'Ce salariu dorești?\nCând poți începe?'
-  );
-  const [answers, setAnswers] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const generate = async (event) => {
-    event.preventDefault();
-    setBusy(true);
+  const prepare = async (id) => {
+    setBusy(id);
     try {
-      const result = await requestAnswers(
-        questions
-          .split('\n')
-          .map((question) => question.trim())
-          .filter(Boolean)
-      );
-      setAnswers(result.answers);
+      await preparePersonalApplication(id);
     } catch {
-      /* Shared error shown in MobileShell. */
+      /* Shared error. */
     } finally {
-      setBusy(false);
+      setBusy('');
     }
   };
-  const items = [
-    ...applyQueue,
-    ...applicationHistory.filter(
-      (item) => !applyQueue.some((queued) => queued.jobId === item.jobId)
-    ),
-  ];
+  const mark = async (id, status) => {
+    setBusy(id);
+    try {
+      await markApplication(id, status);
+    } catch {
+      /* Shared error. */
+    } finally {
+      setBusy('');
+    }
+  };
+  const copy = async (item) => {
+    try {
+      await navigator.clipboard.writeText(`${item.subject}\n\n${item.message}`);
+      setCopied(item.jobId);
+      setClipboardError('');
+    } catch {
+      setClipboardError(
+        'Copierea automată nu este disponibilă în acest browser. Poți selecta și copia textul mesajului.'
+      );
+    }
+  };
   return (
     <MobileShell>
       <div className="flex flex-col gap-4">
-        <h1 className="font-display text-2xl font-extrabold">
-          Aplicări pregătite
-        </h1>
-        <p className="rounded-2xl bg-[#FCF4E3] p-4 text-base text-[#9A6A15]">
-          CV-urile sunt pregătite. Trimiterea automată și PDF-ul vor fi adăugate
-          ulterior; nicio aplicație nu a fost trimisă de acest modul.
-        </p>
-        {!items.length && (
-          <Button3D fullWidth onClick={() => navigate('/jobs')}>
-            <Briefcase className="size-5" />
-            Alege joburi și personalizează CV-ul
-          </Button3D>
-        )}
-        {items.map((item) => (
-          <Card key={item.jobId}>
-            <CardContent className="flex flex-col gap-2 pt-5">
-              <Badge variant="blue">{item.status}</Badge>
-              <h2 className="font-display font-bold">{item.jobTitle}</h2>
-              <p>{item.company}</p>
-              <p className="break-all text-sm text-[#5C6660]">
-                {item.fileName}
-              </p>
-              {item.message && (
-                <p className="whitespace-pre-wrap text-sm">{item.message}</p>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-        <Card>
-          <CardContent className="flex flex-col gap-3 pt-5">
-            <h2 className="font-display font-bold">
-              Răspunsuri pentru formular
-            </h2>
-            <p className="text-sm text-[#5C6660]">
-              Agentul folosește numai datele profilului și indică informațiile
-              lipsă.
+        <div>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#2A7B6F]">
+            Candidatura ta, în cuvintele tale
+          </p>
+          <h1 className="font-display text-2xl font-extrabold">
+            Pregătită să te reprezinte
+          </h1>
+          <p className="mt-2 text-base text-[#5C6660]">
+            CV-ul și mesajul pornesc din experiența ta și din felul în care ai
+            vorbit cu agentul. Citește-le înainte de a le trimite.
+          </p>
+        </div>
+        {!applicationHistory.length && (
+          <div className="rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-5">
+            <p className="mb-4">
+              Când alegi un job, pregătim aici CV-ul adaptat și candidatura
+              pentru acel angajator.
             </p>
-            <form onSubmit={generate} className="flex flex-col gap-3">
-              <label
-                htmlFor="application-questions"
-                className="text-sm font-semibold"
+            <Button3D fullWidth onClick={() => navigate('/jobs')}>
+              Găsește joburi pentru profilul meu
+            </Button3D>
+          </div>
+        )}
+        {clipboardError && (
+          <p role="alert" className="rounded-2xl bg-[#FCF4E3] p-3 text-sm">
+            {clipboardError}
+          </p>
+        )}
+        {applicationHistory.map((item) => (
+          <article
+            key={item.jobId}
+            className="flex flex-col gap-4 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Badge variant={item.status === 'applied' ? 'default' : 'blue'}>
+                {LABELS[item.status] || 'Pregătită'}
+              </Badge>
+              <span className="text-xs text-[#5C6660]">{item.platform}</span>
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-extrabold">
+                {item.jobTitle}
+              </h2>
+              <p className="text-sm font-semibold text-[#2A7B6F]">
+                {item.company}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#E4DFD3] px-3 text-sm font-bold"
+                onClick={() =>
+                  setViewPdf((value) =>
+                    value === item.jobId ? '' : item.jobId
+                  )
+                }
               >
-                O întrebare pe rând
-              </label>
-              <Textarea
-                id="application-questions"
-                value={questions}
-                onChange={(event) => setQuestions(event.target.value)}
-              />
+                <FileText className="size-4" />
+                Vezi CV-ul
+              </button>
+              <a
+                className="flex min-h-[48px] items-center justify-center rounded-2xl border border-[#E4DFD3] px-3 text-sm font-bold"
+                href={pdfDownloadUrl(user, { jobId: item.jobId })}
+                download
+              >
+                Descarcă PDF
+              </a>
+            </div>
+            {viewPdf === item.jobId && (
+              <Suspense fallback={<p>Se încarcă PDF-ul…</p>}>
+                <PDFPreview jobId={item.jobId} />
+              </Suspense>
+            )}
+            {item.message ? (
+              <div className="flex flex-col gap-3 rounded-2xl bg-[#F5F2EB] p-4">
+                <h3 className="font-bold">{item.subject}</h3>
+                <p className="select-text whitespace-pre-wrap text-base leading-relaxed">
+                  {item.message}
+                </p>
+                <button
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#E4DFD3] px-3 text-sm font-bold"
+                  onClick={() => copy(item)}
+                >
+                  {copied === item.jobId ? (
+                    <Check className="size-4" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )}
+                  {copied === item.jobId ? 'Mesaj copiat' : 'Copiază mesajul'}
+                </button>
+              </div>
+            ) : (
               <Button3D
                 fullWidth
-                type="submit"
-                disabled={busy || !questions.trim()}
+                variant="lavender"
+                disabled={Boolean(busy)}
+                onClick={() => prepare(item.jobId)}
               >
-                {busy && <Loader2 className="size-5 animate-spin" />}Generează
-                răspunsurile
+                {busy === item.jobId ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : (
+                  <Mail className="size-5" />
+                )}
+                Pregătește mesajul în stilul meu
               </Button3D>
-            </form>
-            {answers && (
-              <dl className="flex flex-col gap-3" aria-live="polite">
-                {Object.entries(answers).map(([question, answer]) => (
-                  <div key={question}>
-                    <dt className="font-bold">{question}</dt>
-                    <dd className="text-base text-[#5C6660]">{answer}</dd>
-                  </div>
-                ))}
-              </dl>
             )}
-          </CardContent>
-        </Card>
+            {item.applyUrl && (
+              <a
+                className="flex min-h-[50px] items-center justify-center gap-2 rounded-2xl border-b-4 border-[#C45D25] bg-[#E87A3E] px-4 py-3 font-bold text-[#FAF8F4]"
+                href={item.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Continuă aplicarea pe {item.platform || 'platformă'}
+                <ArrowUpRight className="size-5" />
+              </a>
+            )}
+            <p className="text-xs leading-relaxed text-[#5C6660]">
+              Transmiterea finală se face pe platforma angajatorului. Statusul
+              se schimbă doar când confirmi tu că ai aplicat.
+            </p>
+            <label className="flex flex-col gap-2 text-sm font-bold">
+              Stadiul candidaturii
+              <select
+                aria-label={`Stadiu ${item.company}`}
+                value={item.status}
+                disabled={Boolean(busy)}
+                onChange={(event) => mark(item.jobId, event.target.value)}
+                className="min-h-[48px] rounded-2xl border border-[#E4DFD3] bg-[#F5F2EB] px-3 text-base"
+              >
+                {Object.entries(LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </article>
+        ))}
       </div>
     </MobileShell>
   );

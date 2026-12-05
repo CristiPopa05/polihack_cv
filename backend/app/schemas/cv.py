@@ -15,7 +15,7 @@ class Schema(BaseModel):
 
 
 class Experience(Schema):
-    kind: Literal["work", "project"] = "work"
+    kind: Literal["work", "project", "volunteer"] = "work"
     role: str = ""
     company: str = ""
     period: str = ""
@@ -34,6 +34,19 @@ class MasterProfile(Schema):
     skills: list[str] = Field(default_factory=list)
     experience: list[Experience] = Field(default_factory=list)
     education: list[str] = Field(default_factory=list)
+    industry: str = ""
+    work_mode: str = ""
+    employment_type: str = ""
+    availability: str = ""
+    languages: list[str] = Field(default_factory=list)
+    certifications: list[str] = Field(default_factory=list)
+    experience_status: Literal["unknown", "none", "some"] = "unknown"
+    writing_samples: list[str] = Field(default_factory=list)
+    reviewed_sections: list[str] = Field(default_factory=list)
+    section_outcomes: dict[str, Literal["confirmed", "none", "skipped"]] = Field(
+        default_factory=dict
+    )
+    interview_plan_version: int = 0
     is_complete: bool = False
 
 
@@ -47,6 +60,13 @@ class ChatRequest(Schema):
 class ChatResponse(Schema):
     agent_reply: NonEmpty
     profile: MasterProfile
+    section_result: Literal["answered", "needs_detail", "none", "skip"] = "needs_detail"
+
+
+class InterviewStartRequest(Schema):
+    user_id: UserID = "demo_user"
+    full_name: str = ""
+    email: str = ""
 
 
 class FormQuestionsRequest(Schema):
@@ -65,3 +85,41 @@ class FormAnswersResponse(Schema):
 class HistoryMessage(Schema):
     role: Annotated[str, StringConstraints(pattern=r"^(user|assistant)$")]
     content: str
+
+
+class OnboardingState(Schema):
+    profile: MasterProfile
+    history: list[HistoryMessage]
+    missing_fields: list[str]
+    ready_for_search: bool
+    progress: dict = Field(default_factory=dict)
+
+
+class InterviewResponse(ChatResponse):
+    history: list[HistoryMessage]
+    missing_fields: list[str]
+    ready_for_search: bool
+    progress: dict = Field(default_factory=dict)
+
+
+class SectionAnswerRequest(Schema):
+    user_id: UserID = "demo_user"
+    section: Literal[
+        "contact",
+        "direction",
+        "experience",
+        "projects",
+        "volunteering",
+        "education",
+        "skills",
+        "preferences",
+    ]
+    action: Literal["save", "none", "skip"] = "save"
+    full_name: str = Field(default="", max_length=150)
+    email: str = Field(default="", max_length=254)
+    phone: str = Field(default="", max_length=40)
+    target_role: str = Field(default="", max_length=150)
+    location: str = Field(default="", max_length=200)
+    work_mode: str = Field(default="", max_length=100)
+    skills: list[NonEmpty] = Field(default_factory=list, max_length=50)
+    languages: list[NonEmpty] = Field(default_factory=list, max_length=20)

@@ -69,6 +69,9 @@ def build_cv_router(
                 else MasterProfile()
             )
             profile = merge_profile(current, extracted)
+            profile.writing_samples = list(
+                dict.fromkeys([*current.writing_samples, *extracted.writing_samples])
+            )[-8:]
             history = user["history"] if options.mode == "merge" else []
             await asyncio.to_thread(
                 store.update_interview, options.user_id, history, profile
@@ -126,6 +129,10 @@ def build_cv_router(
         # PUT intentionally replaces the profile. Reset old interview history so
         # subsequent extraction cannot reintroduce manually removed facts.
         profile = merge_profile(MasterProfile(), body.profile)
+        profile.writing_samples = body.profile.writing_samples[-8:]
+        profile.reviewed_sections = body.profile.reviewed_sections[:]
+        profile.section_outcomes = dict(body.profile.section_outcomes)
+        profile.interview_plan_version = body.profile.interview_plan_version
         async with user_lock(body.user_id):
             await asyncio.to_thread(store.update_interview, body.user_id, [], profile)
         return result(profile, "json")

@@ -13,6 +13,7 @@ from pydantic import Field, ValidationError
 from .core.config import Settings
 from .schemas import Application, HistoryMessage, JobInput, MasterProfile, TailoredCV
 from .schemas.cv import Schema
+from .schemas.job import JobListing
 
 T = TypeVar("T")
 
@@ -25,6 +26,7 @@ class UserRecord(Schema):
     history: list[HistoryMessage] = Field(default_factory=list)
     profile: MasterProfile = Field(default_factory=MasterProfile)
     applications: dict[str, Application] = Field(default_factory=dict)
+    jobs: dict[str, JobListing] = Field(default_factory=dict)
 
 
 class JsonStore:
@@ -122,6 +124,30 @@ class JsonStore:
 
         def update(records):
             records.setdefault(user_id, UserRecord()).applications[job_id] = application
+
+        self._transaction(update, write=True)
+
+    def save_jobs(self, user_id: str, jobs: list[dict]) -> None:
+        validated = {
+            job.id: job for job in (JobListing.model_validate(item) for item in jobs)
+        }
+
+        def update(records):
+            record = records.setdefault(user_id, UserRecord())
+            record.jobs.update(validated)
+            if len(record.jobs) > 250:
+                record.jobs = dict(list(record.jobs.items())[-250:])
+
+        self._transaction(update, write=True)
+
+    def update_application(self, user_id: str, job_id: str, changes: dict) -> None:
+        def update(records):
+            record = records.get(user_id)
+            if record is None or job_id not in record.applications:
+                raise KeyError(job_id)
+            data = record.applications[job_id].model_dump()
+            data.update(changes)
+            record.applications[job_id] = Application.model_validate(data)
 
         self._transaction(update, write=True)
 

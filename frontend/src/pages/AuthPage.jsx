@@ -1,29 +1,29 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Compass, Loader2, PlayCircle } from 'lucide-react';
+import { ArrowRight, Compass, Loader2 } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
 import { Button3D } from '@/components/ui/Button3D';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useApp } from '@/context/AppContext';
-
 export function AuthPage() {
   const { loginUser } = useApp();
   const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const start = async (isDemo = false) => {
-    setLoading(true);
+  const start = async (event) => {
+    event.preventDefault();
+    setBusy(true);
     setError('');
     try {
-      await loginUser({ fullName, email, isDemo });
+      await loginUser({ fullName, email });
       navigate('/cv');
     } catch (err) {
       setError(err.message);
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
   return (
@@ -36,45 +36,42 @@ export function AuthPage() {
           <h1 className="font-display text-2xl font-extrabold">JobPilot AI</h1>
         </div>
         <div>
-          <h2 className="font-display text-xl font-extrabold">
-            CV-ul tău, pregătit pentru următorul job.
+          <h2 className="font-display text-2xl font-extrabold leading-tight">
+            Un pas înainte în cariera ta.
+            <br />
+            Începem cu tine.
           </h2>
-          <p className="mt-2 text-base text-[#5C6660]">
-            Importă un CV, completează profilul sau discută cu agentul AI. Apoi
-            personalizează-l pentru fiecare anunț.
+          <p className="mt-3 text-base leading-relaxed text-[#5C6660]">
+            Discută cu agentul despre ce știi să faci și ce îți dorești. Căutăm
+            joburi în România și pregătim un CV și o candidatură care te
+            reprezintă.
           </p>
         </div>
         <Card>
           <CardContent className="flex flex-col gap-4 pt-5">
-            <p className="text-sm text-[#5C6660]">
-              Versiune locală pentru testare, fără cont sau parolă. CV-ul se
-              salvează în backend; sesiunea rămâne în acest browser.
+            <p className="text-base text-[#5C6660]">
+              Cum te numești? Prima întrebare va fi pregătită special pentru
+              tine.
             </p>
-            <form
-              className="flex flex-col gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                start();
-              }}
-            >
-              <label className="flex flex-col gap-2 text-sm font-semibold">
+            <form onSubmit={start} className="flex flex-col gap-4">
+              <label className="flex flex-col gap-2 text-sm font-bold">
                 Nume complet
                 <Input
                   required
                   autoComplete="name"
+                  placeholder="Numele tău"
                   value={fullName}
                   onChange={(event) => setFullName(event.target.value)}
-                  placeholder="Numele tău"
                 />
               </label>
-              <label className="flex flex-col gap-2 text-sm font-semibold">
+              <label className="flex flex-col gap-2 text-sm font-bold">
                 Email (opțional)
                 <Input
                   type="email"
                   autoComplete="email"
+                  placeholder="nume@example.com"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="nume@example.com"
                 />
               </label>
               {error && (
@@ -82,26 +79,21 @@ export function AuthPage() {
                   {error}
                 </p>
               )}
-              <Button3D type="submit" disabled={loading} fullWidth>
-                {loading ? (
+              <Button3D fullWidth type="submit" disabled={busy}>
+                {busy ? (
                   <Loader2 className="size-5 animate-spin" />
                 ) : (
                   <ArrowRight className="size-5" />
                 )}
-                Deschide profilul local
+                Începe discuția cu agentul
               </Button3D>
             </form>
-            <Button3D
-              variant="surface"
-              fullWidth
-              disabled={loading}
-              onClick={() => start(true)}
-            >
-              <PlayCircle className="size-5" />
-              Continuă în mod demo
-            </Button3D>
           </CardContent>
         </Card>
+        <p className="text-xs leading-relaxed text-[#5C6660]">
+          CV-ul și răspunsurile se păstrează în spațiul tău de lucru pe serverul
+          local. Poți continua din același browser.
+        </p>
       </div>
     </MobileShell>
   );

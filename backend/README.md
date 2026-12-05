@@ -203,3 +203,63 @@ python -m pytest -q
 Tests use mocked Anthropic messages and isolated temporary stores, so they don't
 consume credits or need a real API key. Live AI behavior requires a configured
 key, account access to the selected model and an actual provider call.
+
+## Actualizare locală: parcurs profesional și PDF
+
+Fluxul principal a devenit `onboarding AI → căutare reală → CV PDF → candidatură`.
+Acest capitol înlocuiește mențiunile mai vechi de mai sus despre PDF/scraping
+ca placeholders. `job_search.py` și `pdf_generator.py` sunt acum implementate.
+Autentificarea publică și trimiterea efectivă a aplicațiilor rămân neimplementate.
+
+Endpoint-uri noi:
+
+| Method | Route | Rol |
+| --- | --- | --- |
+| POST | `/api/onboarding/start` | Întrebarea etapei active sau reluarea discuției |
+| POST | `/api/jobs/search` | Anunțuri reale și starea fiecărei surse |
+| GET | `/api/jobs/details/{job_id}?user_id=...` | Descrierea publică a unui anunț găsit |
+| GET | `/api/cv/{user_id}/pdf?template=modern` | PDF Master; `classic` este al doilea template |
+| GET | `/api/cv/{user_id}/pdf?job_id=...` | PDF personalizat; `download=true` pentru atașament |
+| POST | `/api/applications/draft` | `{user_id, job_id}` → candidatură în stilul utilizatorului |
+| PATCH | `/api/applications/status` | Actualizare explicită: ready/applied/interview/rejected |
+
+Interviul acoperă orice ocupație și păstrează fragmentele de exprimare originale.
+`experience_status=none` permite profiluri pentru primul loc de muncă fără să
+inventeze experiență. Onboarding-ul verifică și numele/locația și cere cel puțin
+un răspuns al utilizatorului înainte de căutarea din interfață.
+
+Hipo și BestJobs folosesc paginile publice; eJobs folosește RSS-ul public.
+LinkedIn are link de căutare și necesită integrare autorizată pentru import/API.
+Nu sunt ocolite răspunsurile 403/429 sau autentificările. Anunțurile incomplete
+nu sunt personalizate folosind cerințe presupuse. Cache: 5 minute.
+Store-ul păstrează și anunțurile găsite, mesajul candidaturii și subiectul.
+
+PDF-urile sunt generate cu ReportLab, pe o coloană, cu fonturi Lato incluse și
+licența SIL OFL în `app/assets/fonts/`. Două template-uri, diacritice, paginare,
+fără fotografii sau bare de skill-uri. `output/pdf/` conține exemple fictive
+pentru verificarea vizuală locală; nu sunt încărcate automat pe GitHub.
+
+Verificarea acestei revizii a fost limitată conform cererii: compilare, lint,
+build, PDF-uri randate și un flux mobil real. Numărul de 77 de teste din raportul
+anterior descrie versiunea anterioară, nu validarea completă a acestei revizii.
+Nu s-a făcut commit sau push pentru această actualizare.
+
+## Actualizare: plan de interviu în 8 etape
+
+`app/services/interview_plan.py` stabilește etapele și completitudinea. Răspunsurile
+API includ `progress`: procent, etape finalizate/rămase, secțiunea curentă și
+competențe sugerate. AI-ul extrage informații și formulează întrebări de detaliu;
+nu decide singur procentul și nu adaugă competențe sugerate fără confirmare.
+
+- `POST /api/onboarding/section`: date structurate sau omiterea explicită a unei
+  secțiuni opționale, conform `SectionAnswerRequest.schema.json`.
+- `POST /api/cv/prepare`: după completarea etapelor, creează rezumatul Master
+  verificat factual; păstrează discuția și exprimarea originală.
+- `Experience.kind`: `work`, `project`, `volunteer`. Voluntariatul are organizație.
+- Metadate persistente: `reviewed_sections`, `section_outcomes`,
+  `interview_plan_version`. Limbile se confirmă opțional la competențe.
+
+Acest plan înlocuiește condiția anterioară de onboarding bazată pe un singur
+răspuns. Datele deja importate completează etapele pentru care există informații;
+competențele se confirmă explicit. Ghid runtime: `app/knowledge/career_quality.md`.
+Exportul actual include 19 JSON Schemas și OpenAPI, regenerate din modelele API.

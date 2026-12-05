@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "user_id": {
+      "default": "demo_user",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    },
+    "section": {
+      "enum": [
+        "contact",
+        "direction",
+        "experience",
+        "projects",
+        "volunteering",
+        "education",
+        "skills",
+        "preferences"
+      ],
+      "title": "Section",
+      "type": "string"
+    },
+    "action": {
+      "default": "save",
+      "enum": [
+        "save",
+        "none",
+        "skip"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "full_name": {
+      "default": "",
+      "maxLength": 150,
+      "title": "Full Name",
+      "type": "string"
+    },
+    "email": {
+      "default": "",
+      "maxLength": 254,
+      "title": "Email",
+      "type": "string"
+    },
+    "phone": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Phone",
+      "type": "string"
+    },
+    "target_role": {
+      "default": "",
+      "maxLength": 150,
+      "title": "Target Role",
+      "type": "string"
+    },
+    "location": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Location",
+      "type": "string"
+    },
+    "work_mode": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Work Mode",
+      "type": "string"
+    },
+    "skills": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Skills",
+      "type": "array"
+    },
+    "languages": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Languages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "section"
+  ],
+  "title": "SectionAnswerRequest",
+  "type": "object"
+}

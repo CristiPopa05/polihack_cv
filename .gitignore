@@ -9,3 +9,6 @@ __pycache__/
 backend/data/
 node_modules/
 dist/
+
+/output/
+/tmp/

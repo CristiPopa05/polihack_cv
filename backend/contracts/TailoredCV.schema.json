@@ -8,7 +8,8 @@
           "default": "work",
           "enum": [
             "work",
-            "project"
+            "project",
+            "volunteer"
           ],
           "title": "Kind",
           "type": "string"

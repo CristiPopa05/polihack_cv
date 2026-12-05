@@ -1,480 +1,338 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  AlertCircle,
-  Building2,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  Loader2,
-  MapPin,
-  Sparkles,
-  Wand2,
-} from 'lucide-react';
+import { ArrowUpRight, Check, Loader2, MapPin, Search } from 'lucide-react';
 import { MobileShell } from '@/components/MobileShell';
 import { Button3D } from '@/components/ui/Button3D';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { MatchBadge } from '@/components/ui/MatchBadge';
-import { Input, Textarea } from '@/components/ui/input';
 import { Sheet } from '@/components/ui/sheet';
 import { useApp } from '@/context/AppContext';
-import { cn } from '@/lib/utils';
+import { getJobDetails } from '@/services/api';
 
-const FILTERS = [
-  { id: 'all', label: 'Toate' },
-  { id: 'remote', label: 'Remote' },
-  { id: 'junior', label: 'Internship / Junior' },
-  { id: 'high', label: 'Scor > 80%' },
-];
-
+const LABELS = {
+  ejobs: 'eJobs',
+  hipo: 'Hipo',
+  bestjobs: 'BestJobs',
+  linkedin: 'LinkedIn',
+};
 export function JobsPage() {
   const {
-    jobs,
-    addJob,
+    user,
     masterCV,
+    readyForSearch,
+    jobs,
+    sources,
+    jobsLoading,
+    jobsLoaded,
+    searchJobs,
+    updateJob,
     selectedJobIds,
     toggleSelectJob,
     generateTailoredForSelected,
     tailoringLoading,
   } = useApp();
   const navigate = useNavigate();
-
-  const [activeFilter, setActiveFilter] = useState('all');
-  const [inspectJob, setInspectJob] = useState(null);
-  const [jobDraft, setJobDraft] = useState({
-    title: '',
-    company: '',
-    description: '',
-    skillText: '',
-  });
-  const addManualJob = (event) => {
+  const [query, setQuery] = useState(masterCV?.targetRole || '');
+  const [location, setLocation] = useState(masterCV?.location || '');
+  const [details, setDetails] = useState(null);
+  const [opening, setOpening] = useState('');
+  const [localError, setLocalError] = useState('');
+  const [platform, setPlatform] = useState('all');
+  const started = useRef(false);
+  useEffect(() => {
+    if (readyForSearch && !jobsLoaded && !started.current) {
+      started.current = true;
+      searchJobs().catch(() => {
+        started.current = false;
+      });
+    }
+  }, [readyForSearch, jobsLoaded, searchJobs]);
+  const search = async (event) => {
     event.preventDefault();
-    addJob({
-      ...jobDraft,
-      requiredSkills: jobDraft.skillText
-        .split(',')
-        .map((skill) => skill.trim())
-        .filter(Boolean),
-    });
-    setJobDraft({ title: '', company: '', description: '', skillText: '' });
+    setLocalError('');
+    try {
+      await searchJobs(query, location);
+    } catch {
+      /* Shared error. */
+    }
   };
-
-  const filteredJobs = useMemo(() => {
-    return jobs.filter((job) => {
-      if (activeFilter === 'remote') return job.workMode === 'Remote';
-      if (activeFilter === 'junior') {
-        return job.level === 'Internship' || job.level === 'Junior';
-      }
-      if (activeFilter === 'high') return job.matchScore > 80;
-      return true;
-    });
-  }, [jobs, activeFilter]);
-
-  const handlePersonalize = async () => {
+  const open = async (job, select = false) => {
+    setOpening(job.id);
+    setLocalError('');
+    try {
+      const full = job.descriptionComplete
+        ? job
+        : await getJobDetails(job.id, user);
+      updateJob(full);
+      if (select && full.descriptionComplete) toggleSelectJob(full.id);
+      else setDetails(full);
+    } catch (error) {
+      setLocalError(error.message);
+    } finally {
+      setOpening('');
+    }
+  };
+  const generate = async () => {
     try {
       await generateTailoredForSelected();
       navigate('/tailor');
     } catch {
-      /* Shared API error; selection is preserved. */
+      /* Selection and partial results preserved. */
     }
   };
-
+  const visible = jobs.filter(
+    (job) => platform === 'all' || job.platform === platform
+  );
   return (
     <MobileShell>
       <div
-        className={cn(
-          'flex flex-col gap-4',
-          selectedJobIds.length > 0 && 'pb-24'
-        )}
+        className={`flex flex-col gap-4 ${selectedJobIds.length ? 'pb-28' : ''}`}
       >
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-[#1F2421]">
-            Joburi potrivite
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#2A7B6F]">
+            Piața muncii din România
+          </p>
+          <h1 className="font-display text-2xl font-extrabold">
+            Următorul pas pentru tine
           </h1>
-          <p className="mt-0.5 text-sm text-[#5C6660]">
-            Selectează joburile care îți plac, iar agentul adaptează CV-ul
-            pentru fiecare.
+          <p className="mt-2 text-base text-[#5C6660]">
+            Anunțuri reale, căutate după rolul și preferințele tale. Din orice
+            domeniu, nu doar IT.
           </p>
         </div>
-
-        <p className="rounded-2xl bg-[#EBF3F8] p-3 text-sm text-[#367093]">
-          Catalogul de mai jos conține anunțuri demonstrative. Poți introduce un
-          anunț real; personalizarea folosește AI-ul real și profilul salvat.
-          Scorurile inițiale sunt estimări după skill-uri.
-        </p>
-        <form
-          onSubmit={addManualJob}
-          className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4"
-        >
-          <h2 className="font-display font-bold">Adaugă un anunț de job</h2>
-          <label className="text-sm font-semibold">
-            Titlu
-            <Input
-              required
-              value={jobDraft.title}
-              onChange={(event) =>
-                setJobDraft((draft) => ({
-                  ...draft,
-                  title: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="text-sm font-semibold">
-            Companie
-            <Input
-              required
-              value={jobDraft.company}
-              onChange={(event) =>
-                setJobDraft((draft) => ({
-                  ...draft,
-                  company: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="text-sm font-semibold">
-            Descrierea jobului
-            <Textarea
-              required
-              maxLength={60000}
-              value={jobDraft.description}
-              onChange={(event) =>
-                setJobDraft((draft) => ({
-                  ...draft,
-                  description: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="text-sm font-semibold">
-            Skill-uri cerute, separate prin virgulă (opțional)
-            <Input
-              value={jobDraft.skillText}
-              onChange={(event) =>
-                setJobDraft((draft) => ({
-                  ...draft,
-                  skillText: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <Button3D type="submit" variant="surface" fullWidth>
-            Adaugă și selectează jobul
-          </Button3D>
-        </form>
-        {/* Filter pills */}
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {FILTERS.map((filter) => {
-            const active = activeFilter === filter.id;
-            return (
-              <button
-                key={filter.id}
-                type="button"
-                onClick={() => setActiveFilter(filter.id)}
-                className={cn(
-                  'min-h-[40px] shrink-0 rounded-full border px-4 text-sm font-semibold transition-all cursor-pointer',
-                  active
-                    ? 'border-[#1E5C53] bg-[#2A7B6F] text-[#FAF8F4]'
-                    : 'border-[#E4DFD3] bg-[#FAF8F4] text-[#5C6660] hover:bg-[#ECE7DC] hover:text-[#1F2421]'
+        {!readyForSearch ? (
+          <div className="rounded-3xl bg-[#E5F1EE] p-5">
+            <p className="mb-4">
+              Spune-i întâi agentului ce muncă îți dorești și unde ai vrea să
+              lucrezi.
+            </p>
+            <Button3D fullWidth onClick={() => navigate('/cv')}>
+              Continuă discuția cu agentul
+            </Button3D>
+          </div>
+        ) : (
+          <>
+            <form
+              onSubmit={search}
+              className="flex flex-col gap-3 rounded-3xl border border-[#E4DFD3] bg-[#FAF8F4] p-4"
+            >
+              <label className="text-sm font-bold">
+                Rol sau ocupație
+                <Input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="De exemplu: asistent medical, contabil, lucrător comercial"
+                />
+              </label>
+              <label className="text-sm font-bold">
+                Oraș / zonă
+                <Input
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)}
+                  placeholder="București, Cluj-Napoca, remote…"
+                />
+              </label>
+              <Button3D type="submit" fullWidth disabled={jobsLoading}>
+                {jobsLoading ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : (
+                  <Search className="size-5" />
                 )}
+                {jobsLoading
+                  ? 'Căutăm anunțuri reale…'
+                  : 'Actualizează căutarea'}
+              </Button3D>
+            </form>
+            <div className="grid grid-cols-2 gap-2">
+              {sources.map((source) => (
+                <a
+                  key={source.platform}
+                  href={source.search_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={source.message}
+                  className="flex min-h-[68px] flex-col justify-center rounded-2xl border border-[#E4DFD3] bg-[#FAF8F4] px-3 py-2"
+                >
+                  <span className="flex items-center justify-between text-sm font-bold">
+                    {LABELS[source.platform]}
+                    <ArrowUpRight className="size-4" />
+                  </span>
+                  <span className="mt-1 text-xs text-[#5C6660]">
+                    {source.status === 'live'
+                      ? `${source.count} anunțuri preluate`
+                      : 'Caută direct pe platformă'}
+                  </span>
+                </a>
+              ))}
+            </div>
+            {sources.length > 0 && (
+              <p className="text-xs leading-relaxed text-[#5C6660]">
+                Scorul din listă estimează relevanța, nu șansa de angajare.
+                RSS-ul eJobs oferă anunțuri recente, uneori fără toate
+                detaliile; LinkedIn se deschide pe platformă. Locația se
+                verifică în anunțul original.
+              </p>
+            )}
+            {localError && (
+              <p
+                role="alert"
+                className="rounded-2xl bg-[#FBECEB] p-3 text-sm text-[#B7433C]"
               >
-                {filter.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Job Cards */}
-        <div className="flex flex-col gap-3">
-          {filteredJobs.map((job) => {
-            const isSelected = selectedJobIds.includes(job.id);
-
-            return (
+                {localError}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {[
+                ['all', 'Toate'],
+                ['hipo', 'Hipo'],
+                ['bestjobs', 'BestJobs'],
+                ['ejobs', 'eJobs'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => setPlatform(value)}
+                  className={`min-h-[44px] rounded-full border px-4 text-sm font-bold ${platform === value ? 'border-[#2A7B6F] bg-[#E5F1EE] text-[#1E5C53]' : 'border-[#E4DFD3]'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {!jobsLoading && jobsLoaded && !visible.length && (
+              <div className="rounded-3xl border border-[#E4DFD3] p-5">
+                <p className="font-bold">
+                  Nu avem încă rezultate pentru această căutare.
+                </p>
+                <p className="mt-2 text-sm text-[#5C6660]">
+                  Încearcă denumirea uzuală a ocupației sau deschide căutarea pe
+                  platformele de mai sus. Nu înlocuim rezultatele lipsă cu
+                  anunțuri fictive.
+                </p>
+              </div>
+            )}
+            {visible.map((job) => (
               <article
                 key={job.id}
-                className={cn(
-                  'rounded-3xl border-2 bg-[#FAF8F4] p-4 transition-all',
-                  isSelected
-                    ? 'border-[#2A7B6F] bg-[#E5F1EE]/30'
-                    : 'border-[#E4DFD3]'
-                )}
+                className={`flex flex-col gap-3 rounded-3xl border-2 bg-[#FAF8F4] p-4 ${selectedJobIds.includes(job.id) ? 'border-[#2A7B6F]' : 'border-[#E4DFD3]'}`}
               >
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setInspectJob(job)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setInspectJob(job);
-                    }
-                  }}
-                  className="flex flex-col gap-3 cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="blue">
-                        {job.isDemo ? 'Demo' : job.platform}
-                      </Badge>
-                      <Badge variant="neutral">{job.level}</Badge>
-                    </div>
-                    <MatchBadge score={job.matchScore} size="sm" />
-                  </div>
-
-                  <div>
-                    <h2 className="font-display text-[17px] font-extrabold leading-snug text-[#1F2421]">
-                      {job.title}
-                    </h2>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-[#5C6660]">
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#1F2421]">
-                        <Building2 className="size-3.5 text-[#2A7B6F]" />
-                        {job.company}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="size-3.5" />
-                        {job.location}
-                      </span>
-                    </div>
-                    {job.salary ? (
-                      <p className="mt-1.5 text-xs font-semibold text-[#2A7B6F]">
-                        {job.salary}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {job.matchedSkills.slice(0, 4).map((skill) => (
-                      <span
-                        key={skill}
-                        className="rounded-full bg-[#ECE7DC] px-2.5 py-1 text-[11px] font-semibold text-[#1F2421]"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                    {job.matchedSkills.length > 4 ? (
-                      <span className="rounded-full bg-[#ECE7DC] px-2.5 py-1 text-[11px] font-semibold text-[#5C6660]">
-                        +{job.matchedSkills.length - 4}
-                      </span>
-                    ) : null}
-                  </div>
+                <div className="flex items-center justify-between">
+                  <Badge variant="blue">{LABELS[job.platform]}</Badge>
+                  <span className="text-xs font-bold text-[#5C6660]">
+                    {job.matchScore}% relevanță
+                  </span>
                 </div>
-
-                <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#E4DFD3] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setInspectJob(job)}
-                    className="inline-flex min-h-[42px] items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#5C6660] hover:bg-[#ECE7DC] hover:text-[#1F2421] cursor-pointer"
+                <div>
+                  <h2 className="font-display text-lg font-extrabold leading-snug">
+                    {job.title}
+                  </h2>
+                  <p className="mt-1 text-sm font-semibold text-[#2A7B6F]">
+                    {job.company}
+                  </p>
+                  {job.location && (
+                    <p className="mt-1 flex items-center gap-1 text-sm text-[#5C6660]">
+                      <MapPin className="size-4" />
+                      {job.location}
+                    </p>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button3D
+                    variant="surface"
+                    size="sm"
+                    disabled={Boolean(opening)}
+                    onClick={() => open(job)}
                   >
-                    Vezi detalii scor
-                    <ChevronRight className="size-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleSelectJob(job.id)}
-                    className={cn(
-                      'inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border-b-2 px-4 text-sm font-bold transition-all active:translate-y-0.5 cursor-pointer',
-                      isSelected
-                        ? 'border-[#1E5C53] bg-[#2A7B6F] text-[#FAF8F4]'
-                        : 'border-[#D5CFC0] bg-[#ECE7DC] text-[#1F2421] hover:bg-[#E4DFD3]'
-                    )}
+                    {opening === job.id ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : null}
+                    Vezi detalii
+                  </Button3D>
+                  <Button3D
+                    variant={
+                      selectedJobIds.includes(job.id) ? 'primary' : 'surface'
+                    }
+                    size="sm"
+                    disabled={Boolean(opening) || tailoringLoading}
+                    onClick={() =>
+                      selectedJobIds.includes(job.id)
+                        ? toggleSelectJob(job.id)
+                        : open(job, true)
+                    }
                   >
-                    {isSelected ? (
+                    {selectedJobIds.includes(job.id) ? (
                       <>
-                        <Check className="size-4 stroke-[2.6]" />
+                        <Check className="size-4" />
                         Selectat
                       </>
                     ) : (
-                      'Selectează'
+                      'Alege pentru CV'
                     )}
-                  </button>
+                  </Button3D>
                 </div>
               </article>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Glovo-style Floating Bottom Selection Bar */}
-      {selectedJobIds.length > 0 ? (
-        <div className="fixed bottom-[76px] left-1/2 z-30 w-full max-w-md -translate-x-1/2 px-4">
-          <div className="flex items-center justify-between gap-3 rounded-3xl border-2 border-[#2A7B6F] bg-[#FAF8F4] p-3 shadow-xl">
-            <div className="pl-1">
-              <p className="font-display text-sm font-extrabold text-[#1F2421]">
-                {selectedJobIds.length}{' '}
-                {selectedJobIds.length === 1
-                  ? 'job selectat'
-                  : 'joburi selectate'}
-              </p>
-              <p className="text-[11px] font-medium text-[#5C6660]">
-                {masterCV?.isComplete
-                  ? 'Gata de personalizare'
-                  : 'Completează mai întâi profilul'}
-              </p>
+            ))}
+          </>
+        )}
+        {selectedJobIds.length > 0 && (
+          <div className="fixed bottom-[78px] left-1/2 z-30 w-full max-w-md -translate-x-1/2 px-4">
+            <div className="rounded-3xl border border-[#2A7B6F] bg-[#FAF8F4] p-3 shadow-lg">
+              <Button3D
+                fullWidth
+                disabled={tailoringLoading}
+                onClick={generate}
+              >
+                {tailoringLoading ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : null}
+                {tailoringLoading
+                  ? 'Pregătim CV-urile…'
+                  : `Personalizează pentru ${selectedJobIds.length} ${selectedJobIds.length === 1 ? 'job' : 'joburi'}`}
+              </Button3D>
             </div>
-            <Button3D
-              variant="cta"
-              size="sm"
-              disabled={tailoringLoading || !masterCV?.isComplete}
-              onClick={handlePersonalize}
-              className="shrink-0"
-            >
-              {tailoringLoading ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Adaptăm...
-                </>
-              ) : (
-                <>
-                  <Wand2 className="size-4" />
-                  Personalizează CV-urile
-                </>
-              )}
-            </Button3D>
           </div>
-        </div>
-      ) : null}
-
-      {/* Job Details & Match Breakdown Drawer */}
-      <Sheet
-        open={Boolean(inspectJob)}
-        onClose={() => setInspectJob(null)}
-        title={inspectJob?.title || ''}
-        subtitle={
-          inspectJob
-            ? `${inspectJob.company} • ${inspectJob.location} • ${inspectJob.platform}`
-            : ''
-        }
-        footer={
-          inspectJob ? (
-            <Button3D
-              variant={
-                selectedJobIds.includes(inspectJob.id) ? 'primary' : 'cta'
-              }
-              fullWidth
-              onClick={() => {
-                toggleSelectJob(inspectJob.id);
-                setInspectJob(null);
-              }}
-            >
-              {selectedJobIds.includes(inspectJob.id) ? (
-                <>
-                  <Check className="size-5" />
-                  Selectat • Atinge pentru a deselecta
-                </>
-              ) : (
-                <>
-                  <Sparkles className="size-5" />
-                  Selectează pentru personalizare CV
-                </>
-              )}
-            </Button3D>
-          ) : null
-        }
-      >
-        {inspectJob ? (
-          <div className="flex flex-col gap-5">
-            {/* Score Summary Card */}
-            <div className="rounded-3xl border border-[#2A7B6F]/30 bg-[#E5F1EE]/50 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-sm font-bold text-[#1E5C53]">
-                  Explicația scorului
-                </span>
-                <MatchBadge score={inspectJob.matchScore} />
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-[#1F2421]">
-                {inspectJob.whyItFits}
+        )}
+        <Sheet
+          open={Boolean(details)}
+          onClose={() => setDetails(null)}
+          title={details?.title || ''}
+          subtitle={details?.company || ''}
+        >
+          {details && (
+            <div className="flex flex-col gap-4">
+              <p className="whitespace-pre-wrap text-base leading-relaxed">
+                {details.description ||
+                  'Platforma publică doar titlul în fluxul accesibil. Deschide anunțul original pentru detalii.'}
               </p>
-
-              <div className="mt-3.5 grid grid-cols-3 gap-2">
-                {[
-                  { label: 'Skill-uri', value: inspectJob.breakdown.skills },
-                  {
-                    label: 'Experiență',
-                    value: inspectJob.breakdown.experience,
-                  },
-                  { label: 'Rol & Nivel', value: inspectJob.breakdown.roleFit },
-                ].map((metric) => (
-                  <div
-                    key={metric.label}
-                    className="rounded-2xl bg-[#FAF8F4] p-2.5 text-center border border-[#E4DFD3]"
-                  >
-                    <p className="font-display text-base font-extrabold text-[#2A7B6F]">
-                      {Number.isFinite(metric.value)
-                        ? `${metric.value}%`
-                        : 'Nedisponibil'}
-                    </p>
-                    <p className="text-[11px] font-medium text-[#5C6660]">
-                      {metric.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Matched vs Missing */}
-            <div className="flex flex-col gap-3">
-              <div>
-                <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#1E5C53]">
-                  <CheckCircle2 className="size-4 text-[#2A7B6F]" />
-                  Ce se potrivește din CV-ul tău
+              {!details.descriptionComplete && (
+                <p className="rounded-2xl bg-[#FCF4E3] p-3 text-sm text-[#9A6A15]">
+                  Nu avem descrierea completă. Nu generăm un CV presupunând
+                  cerințele jobului.
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {inspectJob.matchedSkills.map((skill) => (
-                    <Badge key={skill} variant="default">
-                      {skill}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-
-              {inspectJob.missingSkills?.length > 0 ? (
-                <div>
-                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#9A6A15]">
-                    <AlertCircle className="size-4 text-[#E5A93B]" />
-                    Ce lipsește (nu va fi inventat în CV)
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {inspectJob.missingSkills.map((skill) => (
-                      <Badge key={skill} variant="amber">
-                        {skill}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
+              )}
+              <a
+                href={details.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#E4DFD3] bg-[#E5F1EE] px-4 font-bold text-[#1E5C53]"
+              >
+                Deschide anunțul original
+                <ArrowUpRight className="size-4" />
+              </a>
+              {details.descriptionComplete && (
+                <Button3D
+                  fullWidth
+                  onClick={() => {
+                    if (!selectedJobIds.includes(details.id))
+                      toggleSelectJob(details.id);
+                    setDetails(null);
+                  }}
+                >
+                  Selectează pentru personalizare
+                </Button3D>
+              )}
             </div>
-
-            {/* Full Job Description */}
-            <div>
-              <h3 className="font-display text-sm font-bold text-[#1F2421]">
-                Descrierea jobului
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#5C6660]">
-                {inspectJob.description}
-              </p>
-            </div>
-
-            <div>
-              <h3 className="font-display text-sm font-bold text-[#1F2421]">
-                Cerințe cheie
-              </h3>
-              <ul className="mt-2 flex flex-col gap-2">
-                {inspectJob.requirements.map((req) => (
-                  <li
-                    key={req}
-                    className="flex items-start gap-2 text-sm text-[#5C6660]"
-                  >
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#2A7B6F]" />
-                    <span>{req}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        ) : null}
-      </Sheet>
+          )}
+        </Sheet>
+      </div>
     </MobileShell>
   );
 }
