@@ -1,5 +1,6 @@
 import { DEMO_MASTER_CV, DEMO_USER } from '../mocks/cvMock.js';
 import { MOCK_JOBS } from '../mocks/jobsMock.js';
+import { buildTailoredCVForJob } from '../mocks/tailorMock.js';
 import {
   fromMasterProfile,
   fromTailoredCV,
@@ -12,6 +13,39 @@ export const API_BASE_URL = (import.meta.env?.VITE_API_URL || '').replace(
   /\/$/,
   ''
 );
+
+// Explicit opt-in mock mode for running frontend standalone without backend.
+// Always false by default so real backend errors never fall back silently.
+const IS_MOCK_API = import.meta.env?.VITE_MOCK_API === 'true';
+const mockStore = {
+  profiles: {},
+  applications: {},
+};
+
+const mockWait = (ms = 260) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+function isProfileComplete(profile) {
+  return Boolean(
+    profile?.target_roles?.length &&
+      profile?.skills?.length &&
+      profile?.experience?.length
+  );
+}
+
+function getMockProfile(uid) {
+  return mockStore.profiles[uid] || null;
+}
+
+function saveMockProfile(uid, rawCV, fileName) {
+  const profile = toMasterProfile(rawCV);
+  const completed = { ...profile, is_complete: isProfileComplete(profile) };
+  mockStore.profiles[uid] = completed;
+  return {
+    cv: fromMasterProfile(completed, { userId: uid, fileName }),
+    warnings: [],
+  };
+}
 
 export async function requestApi(path, options = {}) {
   const multipart = options.body instanceof FormData;
@@ -80,6 +114,19 @@ export async function uploadCV(file, user) {
   if (!file) return saveCV(DEMO_MASTER_CV, user);
   if (!(file instanceof File))
     throw new Error('Alege un fișier PDF, DOCX sau TXT valid.');
+  if (IS_MOCK_API) {
+    await mockWait(420);
+    return saveMockProfile(
+      userId(user),
+      {
+        ...DEMO_MASTER_CV,
+        fullName: user?.fullName || DEMO_MASTER_CV.fullName,
+        email: user?.email || DEMO_MASTER_CV.email,
+        fileName: file.name,
+      },
+      file.name
+    );
+  }
   const body = new FormData();
   body.append('file', file);
   body.append('user_id', userId(user));
@@ -92,6 +139,21 @@ export async function uploadCV(file, user) {
 }
 
 export async function importCVText(cvText, user, targetRole = '') {
+  if (IS_MOCK_API) {
+    await mockWait(380);
+    return saveMockProfile(
+      userId(user),
+      {
+        ...DEMO_MASTER_CV,
+        fullName: user?.fullName || DEMO_MASTER_CV.fullName,
+        email: user?.email || DEMO_MASTER_CV.email,
+        targetRole: targetRole.trim() || DEMO_MASTER_CV.targetRole,
+        summary: cvText.trim().slice(0, 320) || DEMO_MASTER_CV.summary,
+        fileName: 'CV_importat_text.txt',
+      },
+      'CV_importat_text.txt'
+    );
+  }
   const result = await requestApi('/api/cv/import', {
     method: 'POST',
     body: JSON.stringify({
@@ -105,6 +167,10 @@ export async function importCVText(cvText, user, targetRole = '') {
 }
 
 export async function saveCV(cvData, user) {
+  if (IS_MOCK_API) {
+    await mockWait(300);
+    return saveMockProfile(userId(user), cvData, cvData.fileName);
+  }
   const result = await requestApi('/api/cv/profile', {
     method: 'PUT',
     body: JSON.stringify({
@@ -116,6 +182,31 @@ export async function saveCV(cvData, user) {
 }
 
 export async function interviewStep(message, user) {
+  if (IS_MOCK_API) {
+    await mockWait(360);
+    const uid = userId(user);
+    const existing = getMockProfile(uid);
+    const seed = existing
+      ? fromMasterProfile(existing, { userId: uid })
+      : {
+          ...DEMO_MASTER_CV,
+          fullName: user?.fullName || DEMO_MASTER_CV.fullName,
+          email: user?.email || DEMO_MASTER_CV.email,
+        };
+    const saved = saveMockProfile(
+      uid,
+      {
+        ...seed,
+        summary: message.trim() || seed.summary,
+      },
+      seed.fileName
+    );
+    return {
+      cv: saved.cv,
+      agentReply:
+        'Super, am salvat informațiile în profilul tău demo! Ce tehnologii sau proiecte personale ai vrea să punem în evidență pentru joburile dorite?',
+    };
+  }
   const result = await requestApi('/api/interview', {
     method: 'POST',
     body: JSON.stringify({ user_id: userId(user), message }),
@@ -145,6 +236,43 @@ export async function tailorCV(
       'Completează rolul dorit, skill-urile și cel puțin o experiență sau un proiect cu realizări.'
     );
   const tailoredCVs = [];
+  if (IS_MOCK_API) {
+    const uid = userId(user);
+    mockStore.applications[uid] = mockStore.applications[uid] || {};
+    for (const job of selectedJobs) {
+      await mockWait(340);
+      const mockTailored = buildTailoredCVForJob(masterCV, job);
+      const backendShaped = {
+        headline: job.title,
+        summary: mockTailored.naturalSummary,
+        matched_skills: mockTailored.emphasizedSkills,
+        experience: mockTailored.adaptedHighlights.map((hl) => ({
+          kind: 'experience',
+          role: hl.section,
+          company: job.company,
+          period: '',
+          highlights: [hl.naturalText],
+        })),
+        match_score: mockTailored.afterScore,
+        match_reasoning:
+          job.whyItFits ||
+          `Profilul tău acoperă cerințele cheie pentru ${job.title} la ${job.company}.`,
+      };
+      mockStore.applications[uid][job.id] = {
+        job_data: {
+          title: job.title,
+          company: job.company,
+          description: job.description || '',
+        },
+        tailored_cv: backendShaped,
+        status: 'ready',
+      };
+      const item = fromTailoredCV(backendShaped, job, masterCV);
+      tailoredCVs.push(item);
+      onResult(item);
+    }
+    return { tailoredCVs };
+  }
   // Sequential requests respect provider rate limits and preserve completed work.
   for (const job of selectedJobs) {
     const result = await requestApi('/api/tailor-job', {
@@ -165,6 +293,53 @@ export async function tailorCV(
 }
 
 export async function loadWorkspace(user) {
+  if (IS_MOCK_API) {
+    await mockWait(180);
+    const uid = userId(user);
+    const profile = getMockProfile(uid);
+    const cv = profile ? fromMasterProfile(profile, { userId: uid }) : null;
+    const savedApps = mockStore.applications[uid] || {};
+    const tailoredByJobId = {};
+    const applications = [];
+    const savedJobs = [];
+    for (const [id, application] of Object.entries(savedApps)) {
+      const sample = MOCK_JOBS.find((item) => item.id === id);
+      const job = {
+        ...(sample || {}),
+        id,
+        title: application.job_data.title,
+        company: application.job_data.company,
+        description: application.job_data.description,
+        isDemo: Boolean(sample),
+        platform: sample?.platform || 'Anunț introdus',
+        location: sample?.location || '',
+        requirements: sample?.requirements || [],
+        matchedSkills: application.tailored_cv.matched_skills,
+        missingSkills: [],
+        matchScore: application.tailored_cv.match_score,
+        breakdown: sample?.breakdown || {},
+        whyItFits: application.tailored_cv.match_reasoning,
+        workMode: sample?.workMode || '',
+        level: sample?.level || '',
+      };
+      savedJobs.push(job);
+      tailoredByJobId[id] = fromTailoredCV(application.tailored_cv, job, cv);
+      applications.push({
+        id: `application_${id}`,
+        jobId: id,
+        jobTitle: job.title,
+        company: job.company,
+        platform: job.platform,
+        fileName: tailoredByJobId[id].fileName,
+        matchScore: application.tailored_cv.match_score,
+        status: 'Pregătit',
+        message: tailoredByJobId[id].coverMessage,
+        channel: job.channel || 'manual',
+        applyTarget: job.applyTarget || '',
+      });
+    }
+    return { cv, tailoredByJobId, applications, savedJobs };
+  }
   const dashboard = await requestApi(
     `/api/dashboard/${encodeURIComponent(userId(user))}`
   );
@@ -227,6 +402,33 @@ export async function loadWorkspace(user) {
 }
 
 export async function answerQuestions(questions, user) {
+  if (IS_MOCK_API) {
+    await mockWait(320);
+    const profile = getMockProfile(userId(user));
+    const answers = Object.fromEntries(
+      questions.map((question) => {
+        const lower = question.toLowerCase();
+        if (lower.includes('salariu')) {
+          return [
+            question,
+            profile?.salary_expectation ||
+              'Nespecificat în profil (poți adăuga intervalul dorit în profilul Master).',
+          ];
+        }
+        if (lower.includes('începe') || lower.includes('incepe')) {
+          return [
+            question,
+            'Disponibil pentru discuții și start în 1–2 săptămâni, cu program flexibil pentru facultate.',
+          ];
+        }
+        return [
+          question,
+          `Bazat pe profilul lui ${profile?.full_name || user?.fullName || 'candidat'}: experiență practică în ${(profile?.skills || ['React', 'JavaScript']).slice(0, 4).join(', ')}.`,
+        ];
+      })
+    );
+    return { answers };
+  }
   return requestApi('/api/answer-questions', {
     method: 'POST',
     body: JSON.stringify({ user_id: userId(user), questions }),
