@@ -122,8 +122,8 @@ def create_cv_pdf(
         fontSize=8.6,
         leading=12,
         textColor=accent,
-        spaceBefore=15,
-        spaceAfter=8,
+        spaceBefore=12,
+        spaceAfter=7,
         keepWithNext=True,
     )
     entry = ParagraphStyle(

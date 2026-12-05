@@ -282,3 +282,17 @@ Cererea utilizatorului: fără commit/push și fără o suită mare de teste.
   extragere text pentru ambele template-uri pe una/două pagini și inspecție vizuală.
 - Verificată și generarea editorială cu AI real pe un profil fictiv, fără a
   modifica profilurile existente sau a crea aplicații. Exemplele sunt locale.
+
+16. TEXTE MAI DEZVOLTATE
+
+- Rezumat Master și personalizat: 3-4 propoziții, orientativ 60-90 de cuvinte;
+  limita internă pentru rezumatul Master a crescut de la 450 la 850 caractere.
+- Contribuții profesionale: context, activitate și rezultat doar dacă apar în
+  aceeași experiență sursă; orientativ 20-35 de cuvinte când există suficiente date.
+- Mesaje de candidatură: 3-4 paragrafe, orientativ 170-240 de cuvinte, cu exemple
+  concrete și legătura lor cu jobul. Profilurile sărace nu sunt umplute artificial.
+- Răspunsurile de clarificare pot confirma pe scurt informația înaintea întrebării.
+- Păstrate verificarea factuală, integritatea profilului și structura ATS.
+- Verificări: 4 cazuri de integritate, lint/compilare, generare cu AI real și
+  extragere PDF. Ajustate spațiile dintre secțiuni pentru rezumatul mai lung;
+  ambele exemple profesionale au rămas pe o pagină și au fost inspectate vizual.
