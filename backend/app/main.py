@@ -1,6 +1,7 @@
 """Run from backend/: uvicorn app.main:app --reload"""
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from weakref import WeakValueDictionary
 
@@ -12,6 +13,7 @@ from fastapi.responses import JSONResponse
 from . import agents
 from .api.auth import build_auth_router
 from .api.cv import build_cv_router
+from .api.jobs import build_jobs_router
 from .core.config import Settings
 from .schemas import (
     ChatRequest,
@@ -28,6 +30,8 @@ from .services.llm_client import AIOutputError, AIUnavailable
 from .services.profiles import missing_fields
 from .storage import StorageError, StoreProtocol, create_store
 
+logger = logging.getLogger(__name__)
+
 
 def create_app(
     settings: Settings | None = None, store: StoreProtocol | None = None
@@ -36,6 +40,11 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        try:
+            await asyncio.to_thread(app.state.store.init_schema)
+        except StorageError:
+            # Keep serving: requests will report storage_unavailable until fixed.
+            logger.exception("Database schema initialization failed")
         if settings.anthropic_api_key.get_secret_value().strip():
             async with anthropic.AsyncAnthropic(
                 api_key=settings.anthropic_api_key.get_secret_value(),
@@ -53,7 +62,7 @@ def create_app(
         version="1.0.0",
         lifespan=lifespan,
         description="Interview → master profile → source-grounded job CV → application answers. "
-        "Local hackathon API; user_id identifies a demo profile, without authentication.",
+        "Accounts, profiles, jobs and applications persist in Supabase when DATABASE_URL is set.",
     )
     app.state.settings = settings
     app.state.store = store or create_store(settings)
@@ -86,6 +95,7 @@ def create_app(
         )
 
     app.include_router(build_auth_router(store=app.state.store, settings=settings))
+    app.include_router(build_jobs_router(store=app.state.store))
     app.include_router(
         build_cv_router(
             store=app.state.store, user_lock=user_lock, ai_options=ai_options

@@ -14,7 +14,15 @@ from .import_cv import (
     CVImportResponse,
     ProfileSaveRequest,
 )
-from .job import JobInput
+from .job import (
+    JobCreateRequest,
+    JobInput,
+    JobListResponse,
+    JobMatch,
+    JobMatchesSaveRequest,
+    JobPosting,
+    JobWithMatch,
+)
 from .tailor import Application, DashboardResponse, TailoredCV
 
 __all__ = [
@@ -30,7 +38,13 @@ __all__ = [
     "FormAnswersResponse",
     "FormQuestionsRequest",
     "HistoryMessage",
+    "JobCreateRequest",
     "JobInput",
+    "JobListResponse",
+    "JobMatch",
+    "JobMatchesSaveRequest",
+    "JobPosting",
+    "JobWithMatch",
     "MasterProfile",
     "ProfileSaveRequest",
     "TailoredCV",

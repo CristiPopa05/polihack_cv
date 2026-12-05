@@ -149,12 +149,83 @@ export async function interviewStep(message, user) {
   };
 }
 
-export async function getMatchedJobs(masterCV) {
+// Backend job (jobs table) -> UI job. Demo fixtures only add display extras.
+function fromApiJob(job) {
+  const sample = MOCK_JOBS.find((item) => item.id === job.id);
   return {
-    jobs: MOCK_JOBS.map((job) =>
-      scoreJob({ ...job, isDemo: true }, masterCV)
-    ).sort((a, b) => b.matchScore - a.matchScore),
+    ...(sample || {}),
+    id: job.id,
+    title: job.title,
+    company: job.company,
+    location: job.location,
+    workMode: job.work_mode,
+    level: job.level,
+    platform: job.platform || 'Anunț introdus',
+    salary: job.salary,
+    description: job.description,
+    requirements: job.requirements,
+    requiredSkills: job.required_skills,
+    channel: job.apply_email ? 'email' : job.apply_url ? 'platform' : 'manual',
+    applyTarget: job.apply_email || job.apply_url,
+    isDemo: Boolean(sample),
+    isCustom: Boolean(job.owner_id),
   };
+}
+
+const toApiMatch = (job) => ({
+  job_id: job.id,
+  overall_score: job.matchScore,
+  skills_score: job.breakdown?.skills ?? null,
+  matched_skills: job.matchedSkills,
+  missing_skills: job.missingSkills,
+  why_it_fits: job.whyItFits || '',
+});
+
+const toApiJob = (job) => ({
+  id: job.id,
+  title: job.title.trim(),
+  company: job.company.trim(),
+  location: job.location || '',
+  work_mode: job.workMode || '',
+  level: job.level || '',
+  platform: job.platform || '',
+  description: job.description.trim(),
+  requirements: job.requirements || [],
+  required_skills: job.requiredSkills || [],
+});
+
+// Jobs come from Supabase (shared catalog + jobs this user added). Scores are
+// computed here from the CV and saved to job_matches so they persist.
+export async function getMatchedJobs(masterCV, user) {
+  const result = await requestApi(
+    `/api/jobs?user_id=${encodeURIComponent(userId(user))}`
+  );
+  const jobs = result.jobs
+    .map((job) => scoreJob(fromApiJob(job), masterCV))
+    .sort((a, b) => b.matchScore - a.matchScore);
+  if (masterCV?.skills?.length && jobs.length) {
+    // Best effort: a failed score save must not hide the job list.
+    requestApi('/api/jobs/matches', {
+      method: 'PUT',
+      body: JSON.stringify({
+        user_id: userId(user),
+        matches: jobs.map(toApiMatch),
+      }),
+    }).catch(() => {});
+  }
+  return { jobs };
+}
+
+export async function saveJob(job, user) {
+  const saved = await requestApi('/api/jobs', {
+    method: 'POST',
+    body: JSON.stringify({
+      user_id: userId(user),
+      job: toApiJob(job),
+      match: toApiMatch(job),
+    }),
+  });
+  return fromApiJob(saved);
 }
 
 export async function tailorCV(

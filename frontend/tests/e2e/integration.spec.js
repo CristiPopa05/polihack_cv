@@ -1,4 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+
+const CATALOG = JSON.parse(
+  readFileSync(
+    new URL('../../../backend/app/data/sample_jobs.json', import.meta.url),
+    'utf8'
+  )
+);
 
 function empty() {
   return {
@@ -45,6 +53,7 @@ async function backend(
     tailorCalls: 0,
     uploaded: false,
     errors: [],
+    customJobs: [],
   };
   page.on('pageerror', (error) => state.errors.push(error.message));
   await page.route('**/api/**', async (route) => {
@@ -138,6 +147,21 @@ async function backend(
           ])
         ),
       });
+    if (path === '/api/jobs' && request.method() === 'GET')
+      return respond({
+        jobs: [...state.customJobs, ...CATALOG].map((job) => ({
+          owner_id: null,
+          ...job,
+          match: null,
+        })),
+      });
+    if (path === '/api/jobs' && request.method() === 'POST') {
+      const saved = { ...body.job, owner_id: body.user_id };
+      state.customJobs.unshift(saved);
+      return respond({ ...saved, match: body.match }, 201);
+    }
+    if (path === '/api/jobs/matches')
+      return respond({ saved: body.matches.length });
     return respond({ detail: { message: 'Unexpected route: ' + path } }, 404);
   });
   return state;

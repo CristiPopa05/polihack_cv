@@ -5,14 +5,23 @@ import os
 import tempfile
 import uuid
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 from typing import Protocol, TypeVar
 
 from filelock import FileLock
 from pydantic import Field, ValidationError
 
-from .core.config import Settings
-from .schemas import Application, HistoryMessage, JobInput, MasterProfile, TailoredCV
+from .core.config import BACKEND_DIR, Settings
+from .schemas import (
+    Application,
+    HistoryMessage,
+    JobInput,
+    JobMatch,
+    JobPosting,
+    MasterProfile,
+    TailoredCV,
+)
 from .schemas.cv import Schema
 
 T = TypeVar("T")
@@ -24,6 +33,31 @@ class StorageError(RuntimeError):
 
 class DuplicateUserError(ValueError):
     pass
+
+
+class JobConflictError(ValueError):
+    pass
+
+
+SCHEMA_PATH = BACKEND_DIR / "db" / "schema.sql"
+SAMPLE_JOBS_PATH = Path(__file__).resolve().parent / "data" / "sample_jobs.json"
+
+
+@cache
+def _sample_jobs_cached() -> tuple[JobPosting, ...]:
+    raw = json.loads(SAMPLE_JOBS_PATH.read_text(encoding="utf-8"))
+    return tuple(JobPosting.model_validate(item) for item in raw)
+
+
+def load_sample_jobs() -> list[JobPosting]:
+    """Shared catalog jobs shipped with the backend (owner_id is always empty)."""
+    return [job.model_copy(deep=True) for job in _sample_jobs_cached()]
+
+
+def _job_with_match(job: JobPosting, match: JobMatch | None) -> dict:
+    data = job.model_dump(mode="json")
+    data["match"] = match.model_dump(mode="json") if match else None
+    return data
 
 
 class StoreProtocol(Protocol):
@@ -50,6 +84,16 @@ class StoreProtocol(Protocol):
 
     def get_auth_user_by_id(self, user_id: str) -> dict | None: ...
 
+    def init_schema(self) -> None: ...
+
+    def list_jobs(self, user_id: str) -> list[dict]: ...
+
+    def save_job(
+        self, user_id: str, job: JobPosting, match: JobMatch | None = None
+    ) -> dict: ...
+
+    def save_job_matches(self, user_id: str, matches: list[JobMatch]) -> int: ...
+
 
 class AuthAccount(Schema):
     email: str
@@ -62,6 +106,12 @@ class UserRecord(Schema):
     profile: MasterProfile = Field(default_factory=MasterProfile)
     applications: dict[str, Application] = Field(default_factory=dict)
     auth: AuthAccount | None = None
+    custom_jobs: dict[str, JobPosting] = Field(default_factory=dict)
+    job_matches: dict[str, JobMatch] = Field(default_factory=dict)
+
+
+# Internal fields that are not part of the public user/dashboard payload.
+_PRIVATE_FIELDS = {"auth", "custom_jobs", "job_matches"}
 
 
 class JsonStore:
@@ -123,7 +173,7 @@ class JsonStore:
     def get_user(self, user_id: str) -> dict:
         def read(records):
             return records.get(user_id, UserRecord()).model_dump(
-                mode="json", exclude={"auth"}
+                mode="json", exclude=_PRIVATE_FIELDS
             )
 
         return self._transaction(read, write=False)
@@ -186,7 +236,9 @@ class JsonStore:
 
         try:
             return self._transaction(create, write=True)
-        except DuplicateUserError:
+        except StorageError as exc:
+            if isinstance(exc.__cause__, DuplicateUserError):
+                raise exc.__cause__ from None
             raise
 
     def get_auth_user_by_email(self, email: str) -> dict | None:
@@ -217,6 +269,60 @@ class JsonStore:
             }
 
         return self._transaction(read, write=False)
+
+    def init_schema(self) -> None:
+        """The JSON store needs no schema; the catalog is read from sample_jobs.json."""
+
+    def list_jobs(self, user_id: str) -> list[dict]:
+        def read(records):
+            record = records.get(user_id, UserRecord())
+            owned = list(reversed(record.custom_jobs.values()))
+            return [
+                _job_with_match(job, record.job_matches.get(job.id))
+                for job in [*owned, *load_sample_jobs()]
+            ]
+
+        return self._transaction(read, write=False)
+
+    def save_job(
+        self, user_id: str, job: JobPosting, match: JobMatch | None = None
+    ) -> dict:
+        owned = job.model_copy(update={"owner_id": user_id}, deep=True)
+        if match is not None and match.job_id != owned.id:
+            raise ValueError("Match job_id does not match the job")
+
+        def update(records):
+            taken = {sample.id for sample in load_sample_jobs()}
+            for uid, other in records.items():
+                if uid != user_id:
+                    taken.update(other.custom_jobs)
+            if owned.id in taken:
+                raise JobConflictError("A job with this id already exists.")
+            record = records.setdefault(user_id, UserRecord())
+            record.custom_jobs[owned.id] = owned
+            if match is not None:
+                record.job_matches[owned.id] = match
+            return _job_with_match(owned, match)
+
+        try:
+            return self._transaction(update, write=True)
+        except StorageError as exc:
+            if isinstance(exc.__cause__, JobConflictError):
+                raise exc.__cause__ from None
+            raise
+
+    def save_job_matches(self, user_id: str, matches: list[JobMatch]) -> int:
+        def update(records):
+            record = records.setdefault(user_id, UserRecord())
+            visible = {job.id for job in load_sample_jobs()} | set(record.custom_jobs)
+            saved = 0
+            for match in matches:
+                if match.job_id in visible:
+                    record.job_matches[match.job_id] = match
+                    saved += 1
+            return saved
+
+        return self._transaction(update, write=True)
 
 
 def _decode_jsonb(value):
@@ -426,6 +532,15 @@ class PostgresStore:
                     raise DuplicateUserError(
                         "An account with this email already exists."
                     )
+                profile = MasterProfile(email=normalized, full_name=full_name)
+                conn.execute(
+                    """
+                    INSERT INTO public.master_profiles (user_id, profile, is_complete)
+                    VALUES (%s, %s::jsonb, false)
+                    ON CONFLICT (user_id) DO NOTHING
+                    """,
+                    (row[0], json.dumps(profile.model_dump(mode="json"))),
+                )
                 return {"id": row[0], "email": row[1], "full_name": row[2]}
         except (DuplicateUserError, StorageError):
             raise
@@ -477,6 +592,200 @@ class PostgresStore:
             raise
         except Exception as exc:
             raise StorageError("Could not query user from the database.") from exc
+
+    _JOB_COLUMNS = (
+        "id, title, company, location, work_mode, level, platform, salary, "
+        "apply_url, apply_email, description, requirements, required_skills, owner_id"
+    )
+
+    @staticmethod
+    def _job_params(job: JobPosting) -> tuple:
+        return (
+            job.id,
+            job.title,
+            job.company,
+            job.location,
+            job.work_mode,
+            job.level,
+            job.platform,
+            job.salary,
+            job.apply_url,
+            job.apply_email,
+            job.description,
+            json.dumps(job.requirements, ensure_ascii=False),
+            json.dumps(job.required_skills, ensure_ascii=False),
+            job.owner_id,
+        )
+
+    @staticmethod
+    def _match_params(user_id: str, match: JobMatch) -> tuple:
+        return (
+            user_id,
+            match.job_id,
+            match.overall_score,
+            match.skills_score,
+            match.experience_score,
+            match.role_fit_score,
+            json.dumps(match.matched_skills, ensure_ascii=False),
+            json.dumps(match.missing_skills, ensure_ascii=False),
+            match.why_it_fits,
+        )
+
+    _UPSERT_MATCH = """
+        INSERT INTO public.job_matches
+            (user_id, job_id, overall_score, skills_score, experience_score,
+             role_fit_score, matched_skills, missing_skills, why_it_fits)
+        SELECT %s, j.id, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s
+        FROM public.jobs j
+        WHERE j.id = %s AND (j.owner_id IS NULL OR j.owner_id = %s)
+        ON CONFLICT (user_id, job_id) DO UPDATE SET
+            overall_score = EXCLUDED.overall_score,
+            skills_score = EXCLUDED.skills_score,
+            experience_score = EXCLUDED.experience_score,
+            role_fit_score = EXCLUDED.role_fit_score,
+            matched_skills = EXCLUDED.matched_skills,
+            missing_skills = EXCLUDED.missing_skills,
+            why_it_fits = EXCLUDED.why_it_fits,
+            created_at = now()
+    """
+
+    def _upsert_match(self, conn, user_id: str, match: JobMatch) -> int:
+        uid, job_id, *values = self._match_params(user_id, match)
+        cursor = conn.execute(self._UPSERT_MATCH, (uid, *values, job_id, user_id))
+        return cursor.rowcount
+
+    def init_schema(self) -> None:
+        """Apply db/schema.sql (idempotent) and add missing catalog jobs."""
+        try:
+            with self._connect() as conn:
+                conn.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
+                with conn.cursor() as cur:
+                    cur.executemany(
+                        f"""
+                        INSERT INTO public.jobs ({self._JOB_COLUMNS})
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                                %s::jsonb, %s::jsonb, %s)
+                        ON CONFLICT (id) DO NOTHING
+                        """,
+                        [self._job_params(job) for job in load_sample_jobs()],
+                    )
+        except StorageError:
+            raise
+        except Exception as exc:
+            raise StorageError("Could not initialize the database schema.") from exc
+
+    def list_jobs(self, user_id: str) -> list[dict]:
+        try:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT j.id, j.title, j.company, j.location, j.work_mode, j.level,
+                           j.platform, j.salary, j.apply_url, j.apply_email,
+                           j.description, j.requirements, j.required_skills,
+                           j.owner_id, m.job_id IS NOT NULL,
+                           m.overall_score, m.skills_score, m.experience_score,
+                           m.role_fit_score, m.matched_skills, m.missing_skills,
+                           m.why_it_fits
+                    FROM public.jobs j
+                    LEFT JOIN public.job_matches m
+                        ON m.job_id = j.id AND m.user_id = %s
+                    WHERE j.owner_id IS NULL OR j.owner_id = %s
+                    ORDER BY (j.owner_id IS NULL), j.created_at DESC, j.id
+                    """,
+                    (user_id, user_id),
+                ).fetchall()
+            result = []
+            for row in rows:
+                job = JobPosting(
+                    id=row[0],
+                    title=row[1],
+                    company=row[2],
+                    location=row[3],
+                    work_mode=row[4],
+                    level=row[5],
+                    platform=row[6],
+                    salary=row[7],
+                    apply_url=row[8],
+                    apply_email=row[9],
+                    description=row[10],
+                    requirements=_decode_jsonb(row[11]),
+                    required_skills=_decode_jsonb(row[12]),
+                    owner_id=row[13],
+                )
+                match = (
+                    JobMatch(
+                        job_id=row[0],
+                        overall_score=row[15],
+                        skills_score=row[16],
+                        experience_score=row[17],
+                        role_fit_score=row[18],
+                        matched_skills=_decode_jsonb(row[19]),
+                        missing_skills=_decode_jsonb(row[20]),
+                        why_it_fits=row[21],
+                    )
+                    if row[14]
+                    else None
+                )
+                result.append(_job_with_match(job, match))
+            return result
+        except StorageError:
+            raise
+        except Exception as exc:
+            raise StorageError("Could not read jobs from the database.") from exc
+
+    def save_job(
+        self, user_id: str, job: JobPosting, match: JobMatch | None = None
+    ) -> dict:
+        owned = job.model_copy(update={"owner_id": user_id}, deep=True)
+        if match is not None and match.job_id != owned.id:
+            raise ValueError("Match job_id does not match the job")
+        try:
+            with self._connect() as conn:
+                self._ensure_user(conn, user_id)
+                row = conn.execute(
+                    f"""
+                    INSERT INTO public.jobs ({self._JOB_COLUMNS})
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                            %s::jsonb, %s::jsonb, %s)
+                    ON CONFLICT (id) DO UPDATE SET
+                        title = EXCLUDED.title,
+                        company = EXCLUDED.company,
+                        location = EXCLUDED.location,
+                        work_mode = EXCLUDED.work_mode,
+                        level = EXCLUDED.level,
+                        platform = EXCLUDED.platform,
+                        salary = EXCLUDED.salary,
+                        apply_url = EXCLUDED.apply_url,
+                        apply_email = EXCLUDED.apply_email,
+                        description = EXCLUDED.description,
+                        requirements = EXCLUDED.requirements,
+                        required_skills = EXCLUDED.required_skills
+                    WHERE public.jobs.owner_id = EXCLUDED.owner_id
+                    RETURNING id
+                    """,
+                    self._job_params(owned),
+                ).fetchone()
+                if row is None:
+                    raise JobConflictError("A job with this id already exists.")
+                if match is not None:
+                    self._upsert_match(conn, user_id, match)
+            return _job_with_match(owned, match)
+        except (JobConflictError, StorageError):
+            raise
+        except Exception as exc:
+            raise StorageError("Could not save the job to the database.") from exc
+
+    def save_job_matches(self, user_id: str, matches: list[JobMatch]) -> int:
+        if not matches:
+            return 0
+        try:
+            with self._connect() as conn:
+                self._ensure_user(conn, user_id)
+                return sum(self._upsert_match(conn, user_id, m) for m in matches)
+        except StorageError:
+            raise
+        except Exception as exc:
+            raise StorageError("Could not save job matches to the database.") from exc
 
 
 def create_store(settings: Settings | None = None) -> StoreProtocol:

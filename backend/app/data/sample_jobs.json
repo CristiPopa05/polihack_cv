@@ -1,0 +1,171 @@
+[
+  {
+    "id": "job_01",
+    "title": "Junior Frontend Developer (React)",
+    "company": "Veridion Labs",
+    "location": "București / Remote",
+    "work_mode": "Remote",
+    "level": "Junior",
+    "platform": "LinkedIn",
+    "salary": "5.500 – 7.200 RON net",
+    "apply_url": "",
+    "apply_email": "talent@veridionlabs.ro",
+    "description": "Căutăm un Junior Frontend Developer care să lucreze alături de echipa de design și produs la interfața noastră web folosită de clienți din Europa. Vei dezvolta componente reutilizabile în React, vei integra API-uri REST rapide și vei optimiza experiența pe dispozitive mobile.",
+    "requirements": [
+      "Experiență practică cu React și JavaScript modern (ES6+)",
+      "Stilizare curată cu Tailwind CSS și principii responsive / mobile-first",
+      "Integrare API-uri REST și gestionare stări de încărcare/eroare",
+      "Lucru curat cu Git, pull requests și colaborare în echipă Agile",
+      "Constituie un plus: testare de bază cu React Testing Library"
+    ],
+    "required_skills": [
+      "React",
+      "JavaScript",
+      "Tailwind CSS",
+      "Vite",
+      "REST API",
+      "Git",
+      "Testing Library"
+    ]
+  },
+  {
+    "id": "job_02",
+    "title": "Frontend Engineering Intern",
+    "company": "BitSentinel Cluj",
+    "location": "Cluj-Napoca (Hibrid)",
+    "work_mode": "Hibrid",
+    "level": "Internship",
+    "platform": "Hipo",
+    "salary": "3.800 – 4.600 RON net",
+    "apply_url": "",
+    "apply_email": "internships@bitsentinel.ro",
+    "description": "Program de internship plătit (3–6 luni, program flexibil 6h/zi pentru studenți) în echipa de interfețe de securitate. Vei transforma machete din Figma în ecrane clare și ușor de folosit pentru analiștii de securitate.",
+    "requirements": [
+      "Student în an terminal sau anul III la Informatică / Calculatoare",
+      "Cunoștințe solide de JavaScript, HTML/CSS și React",
+      "Atenție la detalii vizuale și colaborare din Figma",
+      "Dorință de învățare și comunicare clară în echipă",
+      "Nice to have: noțiuni de WebSockets pentru fluxuri live"
+    ],
+    "required_skills": [
+      "JavaScript",
+      "React",
+      "Tailwind CSS",
+      "Git",
+      "Figma",
+      "WebSockets"
+    ]
+  },
+  {
+    "id": "job_03",
+    "title": "Junior Full-Stack Developer (JS + Workers)",
+    "company": "KargoPulse",
+    "location": "Remote (România)",
+    "work_mode": "Remote",
+    "level": "Junior",
+    "platform": "eJobs",
+    "salary": "6.000 – 8.000 RON net",
+    "apply_url": "eJobs — Aplicare rapidă",
+    "apply_email": "",
+    "description": "Construim o platformă de logistică rapidă pentru firme mici și mijlocii. Vei contribui atât la aplicația web React folosită de dispeceri pe telefon, cât și la endpoint-uri ușoare în Cloudflare Workers cu interogări SQL.",
+    "requirements": [
+      "JavaScript curat atât în browser (React), cât și în servicii API",
+      "Experiență cu baze de date SQL și modelare tabele simple",
+      "Familiaritate cu Cloudflare Workers sau Node.js",
+      "Interes pentru performanță și timp mic de răspuns pe rețele mobile",
+      "Plus: GitHub Actions și caching cu Redis"
+    ],
+    "required_skills": [
+      "JavaScript",
+      "React",
+      "Cloudflare Workers",
+      "SQL",
+      "REST API",
+      "CI/CD GitHub Actions",
+      "Redis"
+    ]
+  },
+  {
+    "id": "job_04",
+    "title": "Product UI Developer (PWA)",
+    "company": "FrescoMarket Tech",
+    "location": "Remote / Brașov",
+    "work_mode": "Remote",
+    "level": "Junior",
+    "platform": "BestJobs",
+    "salary": "5.200 – 6.800 RON net",
+    "apply_url": "",
+    "apply_email": "careers@frescomarket.ro",
+    "description": "Dezvoltăm o aplicație web PWA pentru comenzi rapide de produse locale. Rolul presupune crearea de fluxuri ultra-simple de comandă, micro-interacțiuni tactile și optimizare pentru ecrane mici.",
+    "requirements": [
+      "Proiecte reale în React + Vite + Tailwind CSS",
+      "Înțelegere solidă a designului mobile-first și accesibilității",
+      "Colaborare strânsă cu designerii pe componente în Figma",
+      "Plus: experiență cu Service Workers și notificări push"
+    ],
+    "required_skills": [
+      "React",
+      "Vite",
+      "Tailwind CSS",
+      "Figma",
+      "JavaScript",
+      "PWA Push Notifications"
+    ]
+  },
+  {
+    "id": "job_05",
+    "title": "Junior Software Engineer — Web Apps",
+    "company": "TeraCloud Solutions",
+    "location": "Timișoara (Hibrid)",
+    "work_mode": "Hibrid",
+    "level": "Junior",
+    "platform": "eJobs",
+    "salary": "5.000 – 6.500 RON net",
+    "apply_url": "eJobs — Formular direct",
+    "apply_email": "",
+    "description": "Echipa noastră construiește portaluri interne și aplicații web pentru clienți din retail. Oferim mentorat structurat și cod review constant pentru dezvoltatori la început de drum.",
+    "requirements": [
+      "Cunoștințe bune de JavaScript, React și Node.js",
+      "Baze de date relaționale (SQL / PostgreSQL)",
+      "Lucru organizat cu Git și sprint-uri săptămânale",
+      "Plus: Docker și GraphQL"
+    ],
+    "required_skills": [
+      "JavaScript",
+      "React",
+      "Node.js",
+      "SQL",
+      "Git",
+      "Docker",
+      "PostgreSQL avansat",
+      "GraphQL"
+    ]
+  },
+  {
+    "id": "job_06",
+    "title": "Web Developer Intern (Full-Stack)",
+    "company": "PlayGrid Interactive",
+    "location": "Cluj-Napoca (La birou)",
+    "work_mode": "La birou",
+    "level": "Internship",
+    "platform": "LinkedIn",
+    "salary": "3.500 – 4.200 RON net",
+    "apply_url": "",
+    "apply_email": "hr@playgrid.io",
+    "description": "Alătură-te studioului nostru din Cluj pentru a construi mini-aplicații interactive și panouri de comunitate pentru jucători.",
+    "requirements": [
+      "Baze bune de JavaScript și React",
+      "Interes pentru interacțiuni fluide și jocuri web",
+      "Noțiuni de HTML5 Canvas sau animații web",
+      "Disponibilitate 4–6h/zi la biroul din Cluj-Napoca"
+    ],
+    "required_skills": [
+      "JavaScript",
+      "React",
+      "Node.js",
+      "Git",
+      "Canvas / WebGL",
+      "Python"
+    ]
+  }
+]

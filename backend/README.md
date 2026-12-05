@@ -31,6 +31,12 @@ All request/response contracts are in Swagger and `app/schemas/`.
 | POST | `/api/cv/import` | `{user_id?, cv_text, mode?, target_roles?, ...}` → `CVImportResponse` |
 | POST | `/api/cv/upload` | Multipart `file` (PDF/DOCX/TXT) + optional form fields → `CVImportResponse` |
 | PUT | `/api/cv/profile` | `{user_id?, profile: MasterProfile}` → `CVImportResponse`, no AI call |
+| POST | `/api/auth/register` | `{email, password, full_name}` → `{access_token, user}` (409 if email exists) |
+| POST | `/api/auth/login` | `{email, password}` → `{access_token, user}` (401 if wrong) |
+| GET | `/api/auth/me` | `Authorization: Bearer <token>` → `user` |
+| GET | `/api/jobs?user_id=` | catalog + the user's own jobs, each with the user's saved `match` |
+| POST | `/api/jobs` | `{user_id, job, match?}` → saved job (409 if the id belongs to another job) |
+| PUT | `/api/jobs/matches` | `{user_id, matches: [...]}` → `{saved}` (unknown/other users' jobs skipped) |
 | POST | `/api/tailor-job` | `{user_id?, job_id, title, company, description}` → `TailoredCV` |
 | POST | `/api/answer-questions` | `{user_id?, questions: string[]}` → `{answers: Record<string,string>}` |
 | GET | `/api/dashboard/{user_id}` | `{profile, applications}` |
@@ -166,7 +172,26 @@ questions collapse to one key in the response dictionary.
 
 ## Storage and extension points
 
-`data/store.json` is created on the first write; paths resolve relative to
+**Supabase (recommended).** Set `DATABASE_URL` in `backend/.env` to the project's
+*Session pooler* URI (Supabase → Connect). On startup the backend applies
+`db/schema.sql` (idempotent: creates missing tables/columns, enables RLS) and
+inserts the shared job catalog from `app/data/sample_jobs.json` without
+overwriting rows already edited in Supabase. Tables:
+
+| Table | Holds |
+|---|---|
+| `users` | accounts (email, scrypt password hash, name) |
+| `master_profiles` | one master CV per user (JSON) |
+| `interview_messages` | AI interview history |
+| `jobs` | shared catalog (`owner_id` null) and jobs a user added (`owner_id` set) |
+| `job_matches` | per-user score for each job |
+| `applications` | tailored CV per job and its status |
+
+RLS is enabled with no policies: only the backend (`postgres` role) reads or
+writes; Supabase's public REST API with the anon key sees nothing. Do not use the
+Supabase JS client from the frontend without adding policies first.
+
+**JSON fallback.** With `DATABASE_URL` empty, `data/store.json` is created on the first write; paths resolve relative to
 `backend/`, including a configured `STORE_PATH`. Every user contains `history`,
 `profile`, and `applications`. Each application contains `job_data`,
 `tailored_cv`, and `status="ready"` (prepared, not submitted).
@@ -180,10 +205,11 @@ serialize an entire multi-request AI conversation across several workers.
 The full history is currently sent on every interview turn; this MVP does not
 compact long conversations.
 
-Reserved placeholders remain untouched for the teammate implementing PDF export
-and scraping/submission: `app/services/pdf_generator.py`, `job_search.py`, and
-`app/api/jobs.py`. Import `MasterProfile`, `JobInput`, `TailoredCV` from
-`app.schemas`; use `JsonStore` or `get_user`, `update_interview`,
+Reserved placeholders remain for the teammate implementing PDF export and
+scraping/submission: `app/services/pdf_generator.py` and `job_search.py`. Scraped
+jobs should be inserted into the `jobs` table (`owner_id` null) so they appear
+through `GET /api/jobs`. Import `MasterProfile`, `JobInput`, `TailoredCV` from
+`app.schemas`; use `create_store()` or `get_user`, `update_interview`,
 `save_application` from `app.storage`. Register future routers in `app/main.py`.
 The React/Vite frontend from `main` is now integrated on `laza_backend`; see
 `frontend/README.md`. Run `npm ci` and `npm run dev` from `frontend/` alongside

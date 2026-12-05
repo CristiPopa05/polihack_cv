@@ -13,6 +13,7 @@ import {
   interviewStep,
   loadWorkspace,
   login as apiLogin,
+  saveJob as apiSaveJob,
   saveCV as apiSaveCV,
   tailorCV as apiTailorCV,
   uploadCV as apiUploadCV,
@@ -56,7 +57,7 @@ export function AppProvider({ children }) {
     setWorkspaceLoading(true);
     loadWorkspace(user)
       .then(async (workspace) => {
-        const { jobs: samples } = await getMatchedJobs(workspace.cv);
+        const { jobs: samples } = await getMatchedJobs(workspace.cv, user);
         if (!active) return;
         setMasterCV(workspace.cv);
         setJobs([
@@ -118,13 +119,15 @@ export function AppProvider({ children }) {
     setSelectedJobIds([]);
     setTailoredByJobId({});
     setApplyQueue([]);
-    const { jobs: samples } = await getMatchedJobs(cv);
+    const { jobs: saved } = await getMatchedJobs(cv, owner);
     if (currentUser.current?.id === owner.id)
       setJobs((previous) => [
         ...previous
-          .filter((job) => !job.isDemo)
+          .filter(
+            (job) => !job.isDemo && !saved.some((item) => item.id === job.id)
+          )
           .map((job) => scoreJob(job, cv)),
-        ...samples,
+        ...saved,
       ]);
     return cv;
   }, []);
@@ -197,10 +200,18 @@ export function AppProvider({ children }) {
         },
         masterCV
       );
+      // Shown immediately, then saved to the jobs table; rolled back on failure.
       setJobs((previous) => [job, ...previous]);
       setSelectedJobIds((previous) => [...previous, job.id]);
+      const owner = user;
+      return apiSaveJob(job, owner).catch((err) => {
+        if (currentUser.current?.id !== owner?.id) return;
+        setJobs((previous) => previous.filter((item) => item.id !== job.id));
+        setSelectedJobIds((previous) => previous.filter((id) => id !== job.id));
+        report(err);
+      });
     },
-    [masterCV]
+    [masterCV, user, report]
   );
   const toggleSelectJob = useCallback(
     (id) =>

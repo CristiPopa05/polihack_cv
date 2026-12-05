@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI Job Hunter API",
-    "description": "Interview → master profile → source-grounded job CV → application answers. Local hackathon API; user_id identifies a demo profile, without authentication.",
+    "description": "Interview → master profile → source-grounded job CV → application answers. Accounts, profiles, jobs and applications persist in Supabase when DATABASE_URL is set.",
     "version": "1.0.0"
   },
   "paths": {
@@ -114,6 +114,134 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "List Jobs",
+        "operationId": "list_jobs_api_jobs_get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Create Job",
+        "operationId": "create_job_api_jobs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobWithMatch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/matches": {
+      "put": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Save Matches",
+        "operationId": "save_matches_api_jobs_matches_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobMatchesSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object",
+                  "title": "Response Save Matches Api Jobs Matches Put"
                 }
               }
             }
@@ -806,6 +934,36 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "JobCreateRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "User Id"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobPosting"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobMatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "job"
+        ],
+        "title": "JobCreateRequest"
+      },
       "JobInput": {
         "properties": {
           "user_id": {
@@ -847,6 +1005,357 @@
           "description"
         ],
         "title": "JobInput"
+      },
+      "JobListResponse": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobWithMatch"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "jobs"
+        ],
+        "title": "JobListResponse"
+      },
+      "JobMatch": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Job Id"
+          },
+          "overall_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Overall Score"
+          },
+          "skills_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills Score"
+          },
+          "experience_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Score"
+          },
+          "role_fit_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Fit Score"
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Matched Skills"
+          },
+          "missing_skills": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Missing Skills"
+          },
+          "why_it_fits": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Why It Fits",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id",
+          "overall_score"
+        ],
+        "title": "JobMatch"
+      },
+      "JobMatchesSaveRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "User Id"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/JobMatch"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Matches"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "matches"
+        ],
+        "title": "JobMatchesSaveRequest"
+      },
+      "JobPosting": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Company"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Location",
+            "default": ""
+          },
+          "work_mode": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Work Mode",
+            "default": ""
+          },
+          "level": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Level",
+            "default": ""
+          },
+          "platform": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Platform",
+            "default": ""
+          },
+          "salary": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Salary",
+            "default": ""
+          },
+          "apply_url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Apply Url",
+            "default": ""
+          },
+          "apply_email": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Apply Email",
+            "default": ""
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 60000,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "requirements": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Requirements"
+          },
+          "required_skills": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Required Skills"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company",
+          "description"
+        ],
+        "title": "JobPosting",
+        "description": "A job in the catalog (owner_id empty) or one a user added (owner_id set)."
+      },
+      "JobWithMatch": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Company"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Location",
+            "default": ""
+          },
+          "work_mode": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Work Mode",
+            "default": ""
+          },
+          "level": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Level",
+            "default": ""
+          },
+          "platform": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Platform",
+            "default": ""
+          },
+          "salary": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Salary",
+            "default": ""
+          },
+          "apply_url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Apply Url",
+            "default": ""
+          },
+          "apply_email": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Apply Email",
+            "default": ""
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 60000,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "requirements": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Requirements"
+          },
+          "required_skills": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Required Skills"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobMatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company",
+          "description"
+        ],
+        "title": "JobWithMatch"
       },
       "MasterProfile": {
         "properties": {
