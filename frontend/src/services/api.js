@@ -1,50 +1,50 @@
-import { DEMO_MASTER_CV, DEMO_USER } from '../mocks/cvMock.js';
-import { MOCK_JOBS } from '../mocks/jobsMock.js';
 import {
   fromMasterProfile,
   fromTailoredCV,
-  scoreJob,
   toMasterProfile,
-} from './contracts.js';
+} from "./contracts.js";
 
-// Empty URL uses Vite's same-origin /api proxy, including on a phone over LAN.
-export const API_BASE_URL = (import.meta.env?.VITE_API_URL || '').replace(
+export const API_BASE_URL = (import.meta.env?.VITE_API_URL || "").replace(
   /\/$/,
-  ''
+  "",
 );
+const uid = (user) => user?.id || "demo_user";
 
 export async function requestApi(path, options = {}) {
-  const multipart = options.body instanceof FormData;
+  const { binary = false, ...requestOptions } = options;
+  const multipart = requestOptions.body instanceof FormData;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 90000);
+  const timeout = setTimeout(() => controller.abort(), 120000);
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      signal: options.signal || controller.signal,
+      ...requestOptions,
+      signal: requestOptions.signal || controller.signal,
       headers: {
-        ...(options.body && !multipart
-          ? { 'Content-Type': 'application/json' }
+        ...(requestOptions.body && !multipart
+          ? { "Content-Type": "application/json" }
           : {}),
-        ...options.headers,
+        ...requestOptions.headers,
       },
     });
+    if (response.ok && binary) return response.arrayBuffer();
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       const detail = payload.detail;
-      const message = Array.isArray(detail)
-        ? detail.map((item) => item.msg).join('; ')
-        : detail?.message ||
-          payload.message ||
-          `Eroare API (${response.status})`;
-      throw new Error(message);
+      throw new Error(
+        Array.isArray(detail)
+          ? detail.map((item) => item.msg).join("; ")
+          : detail?.message ||
+              payload.message ||
+              `Eroare API (${response.status})`,
+      );
     }
     return payload;
   } catch (error) {
-    if (error.name === 'AbortError')
-      throw new Error('Cererea a durat prea mult. Încearcă din nou.');
+    if (error.name === "AbortError")
+      throw new Error("Cererea a durat prea mult. Poți încerca din nou.");
     if (error instanceof TypeError)
       throw new Error(
-        'Nu se poate contacta backend-ul. Verifică serverul și conexiunea.'
+        "Nu se poate contacta serverul. Verifică conexiunea și încearcă din nou.",
       );
     throw error;
   } finally {
@@ -52,203 +52,181 @@ export async function requestApi(path, options = {}) {
   }
 }
 
-export const TOKEN_KEY = 'jobpilot_token';
+export const TOKEN_KEY = "jobpilot_token";
 
-// Accounts live in the backend `users` table; the JWT is kept in localStorage.
+// Accounts live in the backend `users` table (Supabase); the JWT stays in localStorage.
 export async function login({
-  fullName = '',
-  email = '',
-  password = '',
-  isDemo = false,
-  mode = 'login',
+  fullName = "",
+  email = "",
+  password = "",
+  mode = "login",
 }) {
-  if (isDemo) return { user: { ...DEMO_USER, id: 'demo_user' } };
   if (!email.trim() || !password)
-    throw new Error('Completează emailul și parola.');
-  if (mode === 'register' && !fullName.trim())
-    throw new Error('Completează numele complet.');
+    throw new Error("Completează emailul și parola.");
+  if (mode === "register" && !fullName.trim())
+    throw new Error("Completează numele tău.");
   const result = await requestApi(`/api/auth/${mode}`, {
-    method: 'POST',
+    method: "POST",
     body: JSON.stringify(
-      mode === 'register'
+      mode === "register"
         ? { email: email.trim(), password, full_name: fullName.trim() }
-        : { email: email.trim(), password }
+        : { email: email.trim(), password },
     ),
   });
   try {
     localStorage.setItem(TOKEN_KEY, result.access_token);
   } catch {
-    /* Optional storage */
+    /* Optional browser storage. */
   }
   return {
     user: {
       id: result.user.id,
       fullName: result.user.full_name || result.user.email,
       email: result.user.email,
-      isDemo: false,
     },
   };
 }
 export const register = (credentials) =>
-  login({ ...credentials, mode: 'register' });
-
-const userId = (user) => user?.id || 'demo_user';
+  login({ ...credentials, mode: "register" });
 const convert = (result, user, fileName) => ({
-  cv: fromMasterProfile(result.profile, { userId: userId(user), fileName }),
+  cv: fromMasterProfile(result.profile, { userId: uid(user), fileName }),
   warnings: result.warnings,
 });
 
 export async function uploadCV(file, user) {
-  // Explicit demo action imports a real structured fictional CV, not a fake upload.
-  if (!file) return saveCV(DEMO_MASTER_CV, user);
   if (!(file instanceof File))
-    throw new Error('Alege un fișier PDF, DOCX sau TXT valid.');
+    throw new Error("Alege un fișier PDF, DOCX sau TXT.");
   const body = new FormData();
-  body.append('file', file);
-  body.append('user_id', userId(user));
-  body.append('mode', 'replace');
+  body.append("file", file);
+  body.append("user_id", uid(user));
+  body.append("mode", "replace");
   return convert(
-    await requestApi('/api/cv/upload', { method: 'POST', body }),
+    await requestApi("/api/cv/upload", { method: "POST", body }),
     user,
-    file.name
+    file.name,
   );
 }
-
-export async function importCVText(cvText, user, targetRole = '') {
-  const result = await requestApi('/api/cv/import', {
-    method: 'POST',
-    body: JSON.stringify({
-      user_id: userId(user),
-      cv_text: cvText,
-      mode: 'replace',
-      target_roles: targetRole.trim() ? [targetRole.trim()] : [],
+export async function importCVText(cvText, user) {
+  return convert(
+    await requestApi("/api/cv/import", {
+      method: "POST",
+      body: JSON.stringify({
+        user_id: uid(user),
+        cv_text: cvText,
+        mode: "replace",
+      }),
     }),
-  });
-  return convert(result, user);
+    user,
+  );
 }
-
 export async function saveCV(cvData, user) {
-  const result = await requestApi('/api/cv/profile', {
-    method: 'PUT',
-    body: JSON.stringify({
-      user_id: userId(user),
-      profile: toMasterProfile(cvData),
+  return convert(
+    await requestApi("/api/cv/profile", {
+      method: "PUT",
+      body: JSON.stringify({
+        user_id: uid(user),
+        profile: toMasterProfile(cvData),
+      }),
     }),
-  });
-  return convert(result, user, cvData.fileName);
+    user,
+  );
 }
-
-export async function interviewStep(message, user) {
-  const result = await requestApi('/api/interview', {
-    method: 'POST',
-    body: JSON.stringify({ user_id: userId(user), message }),
+export async function startInterview(user) {
+  const result = await requestApi("/api/onboarding/start", {
+    method: "POST",
+    body: JSON.stringify({
+      user_id: uid(user),
+      full_name: user.fullName,
+      email: user.email || "",
+    }),
   });
   return {
-    cv: fromMasterProfile(result.profile, { userId: userId(user) }),
+    ...result,
+    cv: fromMasterProfile(result.profile, { userId: uid(user) }),
+  };
+}
+export async function interviewStep(message, user) {
+  const result = await requestApi("/api/interview", {
+    method: "POST",
+    body: JSON.stringify({ user_id: uid(user), message }),
+  });
+  return {
+    ...result,
+    cv: fromMasterProfile(result.profile, { userId: uid(user) }),
     agentReply: result.agent_reply,
   };
 }
-
-// Backend job (jobs table) -> UI job. Demo fixtures only add display extras.
-function fromApiJob(job) {
-  const sample = MOCK_JOBS.find((item) => item.id === job.id);
+export async function saveInterviewSection(section, values, user) {
+  const result = await requestApi("/api/onboarding/section", {
+    method: "POST",
+    body: JSON.stringify({ user_id: uid(user), section, ...values }),
+  });
   return {
-    ...(sample || {}),
-    id: job.id,
-    title: job.title,
-    company: job.company,
-    location: job.location,
-    workMode: job.work_mode,
-    level: job.level,
-    platform: job.platform || 'Anunț introdus',
-    salary: job.salary,
-    description: job.description,
-    requirements: job.requirements,
-    requiredSkills: job.required_skills,
-    channel: job.apply_email ? 'email' : job.apply_url ? 'platform' : 'manual',
-    applyTarget: job.apply_email || job.apply_url,
-    isDemo: Boolean(sample),
-    isCustom: Boolean(job.owner_id),
+    ...result,
+    cv: fromMasterProfile(result.profile, { userId: uid(user) }),
   };
 }
-
-const toApiMatch = (job) => ({
-  job_id: job.id,
-  overall_score: job.matchScore,
-  skills_score: job.breakdown?.skills ?? null,
-  matched_skills: job.matchedSkills,
-  missing_skills: job.missingSkills,
-  why_it_fits: job.whyItFits || '',
-});
-
-const toApiJob = (job) => ({
-  id: job.id,
-  title: job.title.trim(),
-  company: job.company.trim(),
-  location: job.location || '',
-  work_mode: job.workMode || '',
-  level: job.level || '',
-  platform: job.platform || '',
-  description: job.description.trim(),
-  requirements: job.requirements || [],
-  required_skills: job.requiredSkills || [],
-});
-
-// Jobs come from Supabase (shared catalog + jobs this user added). Scores are
-// computed here from the CV and saved to job_matches so they persist.
-export async function getMatchedJobs(masterCV, user) {
-  const result = await requestApi(
-    `/api/jobs?user_id=${encodeURIComponent(userId(user))}`
-  );
-  const jobs = result.jobs
-    .map((job) => scoreJob(fromApiJob(job), masterCV))
-    .sort((a, b) => b.matchScore - a.matchScore);
-  if (masterCV?.skills?.length && jobs.length) {
-    // Best effort: a failed score save must not hide the job list.
-    requestApi('/api/jobs/matches', {
-      method: 'PUT',
-      body: JSON.stringify({
-        user_id: userId(user),
-        matches: jobs.map(toApiMatch),
-      }),
-    }).catch(() => {});
-  }
-  return { jobs };
-}
-
-export async function saveJob(job, user) {
-  const saved = await requestApi('/api/jobs', {
-    method: 'POST',
-    body: JSON.stringify({
-      user_id: userId(user),
-      job: toApiJob(job),
-      match: toApiMatch(job),
-    }),
+export async function prepareMasterCV(user) {
+  const result = await requestApi("/api/cv/prepare", {
+    method: "POST",
+    body: JSON.stringify({ user_id: uid(user) }),
   });
-  return fromApiJob(saved);
+  return {
+    ...result,
+    cv: fromMasterProfile(result.profile, { userId: uid(user) }),
+  };
 }
-
-export async function tailorCV(
+export function mapJob(job) {
+  return {
+    ...job,
+    applyUrl: job.apply_url,
+    matchScore: job.match_score,
+    matchedSkills: job.matched_skills || [],
+    missingSkills: [],
+    requirements: [],
+    descriptionComplete: job.description_complete,
+    workMode: "",
+    level: "",
+    breakdown: {},
+    whyItFits: job.match_reasoning || "",
+    isDemo: false,
+  };
+}
+export async function getMatchedJobs(
   masterCV,
-  selectedJobs,
   user,
-  onResult = () => {}
+  query = "",
+  location = "",
 ) {
+  const result = await requestApi("/api/jobs/search", {
+    method: "POST",
+    body: JSON.stringify({ user_id: uid(user), query, location }),
+  });
+  return { ...result, jobs: result.jobs.map(mapJob) };
+}
+export async function getJobDetails(id, user) {
+  return mapJob(
+    await requestApi(
+      `/api/jobs/details/${encodeURIComponent(id)}?user_id=${encodeURIComponent(uid(user))}`,
+    ),
+  );
+}
+export async function tailorCV(masterCV, jobs, user, onResult = () => {}) {
   if (!masterCV?.isComplete)
-    throw new Error(
-      'Completează rolul dorit, skill-urile și cel puțin o experiență sau un proiect cu realizări.'
-    );
+    throw new Error("Completează întâi profilul împreună cu agentul.");
   const tailoredCVs = [];
-  // Sequential requests respect provider rate limits and preserve completed work.
-  for (const job of selectedJobs) {
-    const result = await requestApi('/api/tailor-job', {
-      method: 'POST',
+  for (const job of jobs) {
+    const result = await requestApi("/api/tailor-job", {
+      method: "POST",
       body: JSON.stringify({
-        user_id: userId(user),
+        user_id: uid(user),
         job_id: job.id,
         title: job.title,
         company: job.company,
-        description: [job.description, ...(job.requirements || [])].join('\n'),
+        description: job.description || job.title,
+        platform: job.platform || "",
+        location: job.location || "",
+        apply_url: job.applyUrl || "",
       }),
     });
     const item = fromTailoredCV(result, job, masterCV);
@@ -257,78 +235,82 @@ export async function tailorCV(
   }
   return { tailoredCVs };
 }
+export function pdfPath(
+  user,
+  { jobId = "", template = "modern", download = false } = {},
+) {
+  return `/api/cv/${encodeURIComponent(uid(user))}/pdf?${new URLSearchParams({ template, ...(jobId ? { job_id: jobId } : {}), ...(download ? { download: "true" } : {}) })}`;
+}
+export function pdfDownloadUrl(user, options) {
+  return API_BASE_URL + pdfPath(user, { ...options, download: true });
+}
+export function fetchPdf(user, options) {
+  return requestApi(pdfPath(user, options), { binary: true });
+}
 
 export async function loadWorkspace(user) {
   const dashboard = await requestApi(
-    `/api/dashboard/${encodeURIComponent(userId(user))}`
+    `/api/dashboard/${encodeURIComponent(uid(user))}`,
   );
   const profile = dashboard.profile;
-  const hasProfile =
-    profile.full_name ||
-    profile.skills.length ||
-    profile.experience.length ||
-    profile.education.length;
-  const cv = hasProfile
-    ? fromMasterProfile(profile, { userId: userId(user) })
-    : null;
+  const cv =
+    profile.full_name || profile.skills.length || profile.experience.length
+      ? fromMasterProfile(profile, { userId: uid(user) })
+      : null;
   const tailoredByJobId = {};
   const applications = [];
   const savedJobs = [];
   for (const [id, application] of Object.entries(dashboard.applications)) {
     const data = application.job_data;
-    const sample = MOCK_JOBS.find((item) => item.id === id);
-    const job = {
-      ...(sample || {}),
+    const job = mapJob({
       id,
       title: data.title,
       company: data.company,
       description: data.description,
-      isDemo: Boolean(sample),
-      platform: sample?.platform || 'Anunț introdus',
-      location: sample?.location || '',
-      requirements: sample?.requirements || [],
-      matchedSkills: application.tailored_cv.matched_skills,
-      missingSkills: [],
-      matchScore: application.tailored_cv.match_score,
-      breakdown: {},
-      whyItFits: application.tailored_cv.match_reasoning,
-      workMode: sample?.workMode || '',
-      level: sample?.level || '',
-    };
+      platform: data.platform,
+      location: data.location,
+      apply_url: data.apply_url,
+      match_score: application.tailored_cv.match_score,
+      matched_skills: application.tailored_cv.matched_skills,
+      match_reasoning: application.tailored_cv.match_reasoning,
+      description_complete: true,
+    });
     savedJobs.push(job);
     tailoredByJobId[id] = fromTailoredCV(application.tailored_cv, job, cv);
     applications.push({
       id: `application_${id}`,
       jobId: id,
-      jobTitle: job.title,
-      company: job.company,
-      platform: job.platform,
-      fileName: tailoredByJobId[id].fileName,
+      jobTitle: data.title,
+      company: data.company,
+      platform: data.platform,
+      applyUrl: data.apply_url,
       matchScore: application.tailored_cv.match_score,
-      status:
-        {
-          ready: 'Pregătit',
-          applied: 'Trimis',
-          interview: 'Interviu',
-          rejected: 'Respins',
-        }[application.status] || 'Pregătit',
-      message: tailoredByJobId[id].coverMessage,
-      channel: job.channel || 'manual',
-      applyTarget: job.applyTarget || '',
+      status: application.status,
+      message: application.cover_letter,
+      subject: application.subject,
+      tailored: application.tailored_cv,
     });
   }
   return { cv, tailoredByJobId, applications, savedJobs };
 }
-
-export async function answerQuestions(questions, user) {
-  return requestApi('/api/answer-questions', {
-    method: 'POST',
-    body: JSON.stringify({ user_id: userId(user), questions }),
+export async function prepareApplication(jobId, user) {
+  return requestApi("/api/applications/draft", {
+    method: "POST",
+    body: JSON.stringify({ user_id: uid(user), job_id: jobId }),
   });
 }
-
-export async function sendApplications() {
-  throw new Error(
-    'Trimiterea automată și exportul PDF nu sunt încă disponibile. CV-ul este pregătit, nu trimis.'
-  );
+export async function updateApplicationStatus(jobId, status, user) {
+  return requestApi("/api/applications/status", {
+    method: "PATCH",
+    body: JSON.stringify({ user_id: uid(user), job_id: jobId, status }),
+  });
+}
+// Compatibility for callers integrating employer form questions later; the main
+// product flow prepares the application automatically instead of asking the user
+// to compose generic form questions.
+export async function answerQuestions(questions, user) {
+  return requestApi("/api/answer-questions", {
+    method: "POST",
+    body: JSON.stringify({ user_id: uid(user), questions }),
+  });
 }

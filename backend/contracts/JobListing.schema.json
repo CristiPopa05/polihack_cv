@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "company": {
+      "title": "Company",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "platform": {
+      "title": "Platform",
+      "type": "string"
+    },
+    "location": {
+      "default": "",
+      "title": "Location",
+      "type": "string"
+    },
+    "apply_url": {
+      "title": "Apply Url",
+      "type": "string"
+    },
+    "published_at": {
+      "default": "",
+      "title": "Published At",
+      "type": "string"
+    },
+    "match_score": {
+      "default": 0,
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Match Score",
+      "type": "integer"
+    },
+    "match_reasoning": {
+      "default": "",
+      "title": "Match Reasoning",
+      "type": "string"
+    },
+    "matched_skills": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Matched Skills",
+      "type": "array"
+    },
+    "description_complete": {
+      "default": false,
+      "title": "Description Complete",
+      "type": "boolean"
+    },
+    "salary": {
+      "default": "",
+      "title": "Salary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "company",
+    "platform",
+    "apply_url"
+  ],
+  "title": "JobListing",
+  "type": "object"
+}

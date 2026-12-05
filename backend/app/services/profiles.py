@@ -9,7 +9,7 @@ def missing_fields(profile: MasterProfile) -> list[str]:
         missing.append("target_roles")
     if not any(skill.strip() for skill in profile.skills):
         missing.append("skills")
-    if not any(
+    if profile.experience_status != "none" and not any(
         item.role.strip() and any(h.strip() for h in item.highlights)
         for item in profile.experience
     ):
@@ -32,6 +32,10 @@ def merge_profile(current: MasterProfile, extracted: MasterProfile) -> MasterPro
         "summary",
         "location_preference",
         "salary_expectation",
+        "industry",
+        "work_mode",
+        "employment_type",
+        "availability",
     ):
         value = getattr(extracted, key).strip()
         if value:
@@ -44,7 +48,7 @@ def merge_profile(current: MasterProfile, extracted: MasterProfile) -> MasterPro
             if value.strip()
         },
     }
-    for key in ("target_roles", "skills", "education"):
+    for key in ("target_roles", "skills", "education", "languages", "certifications"):
         merged[key] = list(
             dict.fromkeys(
                 [
@@ -53,6 +57,12 @@ def merge_profile(current: MasterProfile, extracted: MasterProfile) -> MasterPro
                 ]
             )
         )
+    if extracted.experience_status != "unknown":
+        merged["experience_status"] = extracted.experience_status
+    merged["writing_samples"] = current.writing_samples[:]
+    merged["reviewed_sections"] = current.reviewed_sections[:]
+    merged["section_outcomes"] = dict(current.section_outcomes)
+    merged["interview_plan_version"] = current.interview_plan_version
     experiences = [item.model_copy(deep=True) for item in current.experience]
     for new in extracted.experience:
         identity = (
@@ -75,6 +85,19 @@ def merge_profile(current: MasterProfile, extracted: MasterProfile) -> MasterPro
             ),
             None,
         )
+        if old is None and new.kind == "volunteer":
+            old = next(
+                (
+                    item
+                    for item in experiences
+                    if item.role.casefold() == new.role.casefold()
+                    and item.company.casefold() == new.company.casefold()
+                    and item.period.casefold() == new.period.casefold()
+                ),
+                None,
+            )
+            if old is not None:
+                old.kind = "volunteer"
         if old is None:
             experiences.append(new.model_copy(deep=True))
         else:

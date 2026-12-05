@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "user_id": {
+      "default": "demo_user",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    },
+    "query": {
+      "default": "",
+      "maxLength": 150,
+      "title": "Query",
+      "type": "string"
+    },
+    "location": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Location",
+      "type": "string"
+    },
+    "platforms": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Platforms",
+      "type": "array"
+    }
+  },
+  "title": "JobSearchRequest",
+  "type": "object"
+}

@@ -382,6 +382,380 @@
         }
       }
     },
+    "/api/onboarding/start": {
+      "post": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Start",
+        "operationId": "start_api_onboarding_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/onboarding/section": {
+      "post": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Section Answer",
+        "operationId": "section_answer_api_onboarding_section_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/prepare": {
+      "post": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Prepare",
+        "operationId": "prepare_api_cv_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/search": {
+      "post": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Search",
+        "operationId": "search_api_jobs_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/details/{job_id}": {
+      "get": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Details",
+        "operationId": "details_api_jobs_details__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "default": "demo_user",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cv/{user_id}/pdf": {
+      "get": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Pdf",
+        "operationId": "pdf_api_cv__user_id__pdf_get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "template",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "modern",
+                "classic"
+              ],
+              "type": "string",
+              "default": "modern",
+              "title": "Template"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Download"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/draft": {
+      "post": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Draft",
+        "operationId": "draft_api_applications_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/status": {
+      "patch": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_applications_status_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -430,7 +804,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChatResponse"
+                  "$ref": "#/components/schemas/InterviewResponse"
                 }
               }
             }
@@ -593,6 +967,16 @@
             ],
             "title": "Status",
             "default": "ready"
+          },
+          "cover_letter": {
+            "type": "string",
+            "title": "Cover Letter",
+            "default": ""
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "default": ""
           }
         },
         "additionalProperties": false,
@@ -602,6 +986,63 @@
           "tailored_cv"
         ],
         "title": "Application"
+      },
+      "ApplicationRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "User Id",
+            "default": "demo_user"
+          },
+          "job_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Job Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "title": "ApplicationRequest"
+      },
+      "ApplicationStatusRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "User Id",
+            "default": "demo_user"
+          },
+          "job_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "applied",
+              "interview",
+              "rejected"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id",
+          "status"
+        ],
+        "title": "ApplicationStatusRequest"
       },
       "AuthResponse": {
         "properties": {
@@ -798,25 +1239,6 @@
         ],
         "title": "ChatRequest"
       },
-      "ChatResponse": {
-        "properties": {
-          "agent_reply": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Agent Reply"
-          },
-          "profile": {
-            "$ref": "#/components/schemas/MasterProfile"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "agent_reply",
-          "profile"
-        ],
-        "title": "ChatResponse"
-      },
       "DashboardResponse": {
         "properties": {
           "profile": {
@@ -844,7 +1266,8 @@
             "type": "string",
             "enum": [
               "work",
-              "project"
+              "project",
+              "volunteer"
             ],
             "title": "Kind",
             "default": "work"
@@ -934,6 +1357,106 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HistoryMessage": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "pattern": "^(user|assistant)$",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "HistoryMessage"
+      },
+      "InterviewResponse": {
+        "properties": {
+          "agent_reply": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Agent Reply"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/MasterProfile"
+          },
+          "section_result": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "needs_detail",
+              "none",
+              "skip"
+            ],
+            "title": "Section Result",
+            "default": "needs_detail"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryMessage"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Fields"
+          },
+          "ready_for_search": {
+            "type": "boolean",
+            "title": "Ready For Search"
+          },
+          "progress": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Progress"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent_reply",
+          "profile",
+          "history",
+          "missing_fields",
+          "ready_for_search"
+        ],
+        "title": "InterviewResponse"
+      },
+      "InterviewStartRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "User Id",
+            "default": "demo_user"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name",
+            "default": ""
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "InterviewStartRequest"
+      },
       "JobCreateRequest": {
         "properties": {
           "user_id": {
@@ -994,6 +1517,21 @@
             "maxLength": 60000,
             "minLength": 1,
             "title": "Description"
+          },
+          "platform": {
+            "type": "string",
+            "title": "Platform",
+            "default": ""
+          },
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "default": ""
+          },
+          "apply_url": {
+            "type": "string",
+            "title": "Apply Url",
+            "default": ""
           }
         },
         "additionalProperties": false,
@@ -1022,6 +1560,84 @@
           "jobs"
         ],
         "title": "JobListResponse"
+      },
+      "JobListing": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "default": ""
+          },
+          "apply_url": {
+            "type": "string",
+            "title": "Apply Url"
+          },
+          "published_at": {
+            "type": "string",
+            "title": "Published At",
+            "default": ""
+          },
+          "match_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Match Score",
+            "default": 0
+          },
+          "match_reasoning": {
+            "type": "string",
+            "title": "Match Reasoning",
+            "default": ""
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Skills"
+          },
+          "description_complete": {
+            "type": "boolean",
+            "title": "Description Complete",
+            "default": false
+          },
+          "salary": {
+            "type": "string",
+            "title": "Salary",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company",
+          "platform",
+          "apply_url"
+        ],
+        "title": "JobListing"
       },
       "JobMatch": {
         "properties": {
@@ -1241,6 +1857,74 @@
         "title": "JobPosting",
         "description": "A job in the catalog (owner_id empty) or one a user added (owner_id set)."
       },
+      "JobSearchRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "User Id",
+            "default": "demo_user"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 150,
+            "title": "Query",
+            "default": ""
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Location",
+            "default": ""
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Platforms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "JobSearchRequest"
+      },
+      "JobSearchResponse": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobListing"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatus"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "jobs",
+          "sources",
+          "query",
+          "location"
+        ],
+        "title": "JobSearchResponse"
+      },
       "JobWithMatch": {
         "properties": {
           "id": {
@@ -1424,6 +2108,81 @@
             "type": "array",
             "title": "Education"
           },
+          "industry": {
+            "type": "string",
+            "title": "Industry",
+            "default": ""
+          },
+          "work_mode": {
+            "type": "string",
+            "title": "Work Mode",
+            "default": ""
+          },
+          "employment_type": {
+            "type": "string",
+            "title": "Employment Type",
+            "default": ""
+          },
+          "availability": {
+            "type": "string",
+            "title": "Availability",
+            "default": ""
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "certifications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Certifications"
+          },
+          "experience_status": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "none",
+              "some"
+            ],
+            "title": "Experience Status",
+            "default": "unknown"
+          },
+          "writing_samples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Writing Samples"
+          },
+          "reviewed_sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reviewed Sections"
+          },
+          "section_outcomes": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "confirmed",
+                "none",
+                "skipped"
+              ]
+            },
+            "type": "object",
+            "title": "Section Outcomes"
+          },
+          "interview_plan_version": {
+            "type": "integer",
+            "title": "Interview Plan Version",
+            "default": 0
+          },
           "is_complete": {
             "type": "boolean",
             "title": "Is Complete",
@@ -1433,6 +2192,45 @@
         "additionalProperties": false,
         "type": "object",
         "title": "MasterProfile"
+      },
+      "OnboardingState": {
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/MasterProfile"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryMessage"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Fields"
+          },
+          "ready_for_search": {
+            "type": "boolean",
+            "title": "Ready For Search"
+          },
+          "progress": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Progress"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile",
+          "history",
+          "missing_fields",
+          "ready_for_search"
+        ],
+        "title": "OnboardingState"
       },
       "ProfileSaveRequest": {
         "properties": {
@@ -1453,6 +2251,135 @@
           "profile"
         ],
         "title": "ProfileSaveRequest"
+      },
+      "SectionAnswerRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "User Id",
+            "default": "demo_user"
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "direction",
+              "experience",
+              "projects",
+              "volunteering",
+              "education",
+              "skills",
+              "preferences"
+            ],
+            "title": "Section"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "save",
+              "none",
+              "skip"
+            ],
+            "title": "Action",
+            "default": "save"
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 150,
+            "title": "Full Name",
+            "default": ""
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phone",
+            "default": ""
+          },
+          "target_role": {
+            "type": "string",
+            "maxLength": 150,
+            "title": "Target Role",
+            "default": ""
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Location",
+            "default": ""
+          },
+          "work_mode": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Work Mode",
+            "default": ""
+          },
+          "skills": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Skills"
+          },
+          "languages": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Languages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section"
+        ],
+        "title": "SectionAnswerRequest"
+      },
+      "SourceStatus": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "search_url": {
+            "type": "string",
+            "title": "Search Url"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "status",
+          "search_url",
+          "message"
+        ],
+        "title": "SourceStatus"
       },
       "TailoredCV": {
         "properties": {

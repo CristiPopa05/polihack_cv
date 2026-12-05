@@ -8,8 +8,12 @@ export function toMasterProfile(cv) {
   const work = (cv.experience || []).filter(
     (item) => clean(item.role) || clean(item.organization) || clean(item.impact)
   );
+  const volunteers = (cv.volunteering || []).filter(
+    (item) => clean(item.role) || clean(item.organization) || clean(item.impact)
+  );
   const projects = (cv.projects || []).filter((item) => clean(item.name));
   return {
+    ...(cv.profile || {}),
     full_name: clean(cv.fullName),
     email: clean(cv.email),
     phone: clean(cv.phone),
@@ -35,6 +39,13 @@ export function toMasterProfile(cv) {
     experience: [
       ...work.map((item) => ({
         kind: 'work',
+        role: clean(item.role),
+        company: clean(item.organization),
+        period: clean(item.period),
+        highlights: lines(item.impact),
+      })),
+      ...volunteers.map((item) => ({
+        kind: 'volunteer',
         role: clean(item.role),
         company: clean(item.organization),
         period: clean(item.period),
@@ -76,10 +87,11 @@ export function fromMasterProfile(
   const required = [
     profile.target_roles?.length > 0,
     profile.skills?.length > 0,
-    experiences.some(
-      (item) =>
-        item.role?.trim() && item.highlights?.some((text) => text.trim())
-    ),
+    profile.experience_status === 'none' ||
+      experiences.some(
+        (item) =>
+          item.role?.trim() && item.highlights?.some((text) => text.trim())
+      ),
   ];
   return {
     id: `cv_${userId}`,
@@ -102,9 +114,18 @@ export function fromMasterProfile(
     targetRoles: profile.target_roles || [],
     skills: profile.skills || [],
     experience: experiences
-      .filter((item) => item.kind !== 'project')
+      .filter((item) => item.kind === 'work' || !item.kind)
       .map((item, index) => ({
         id: `exp_${index}`,
+        role: item.role,
+        organization: item.company,
+        period: item.period,
+        impact: item.highlights.join('\n'),
+      })),
+    volunteering: experiences
+      .filter((item) => item.kind === 'volunteer')
+      .map((item, index) => ({
+        id: `vol_${index}`,
         role: item.role,
         organization: item.company,
         period: item.period,

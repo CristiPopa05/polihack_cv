@@ -30,6 +30,21 @@
       "minLength": 1,
       "title": "Description",
       "type": "string"
+    },
+    "platform": {
+      "default": "",
+      "title": "Platform",
+      "type": "string"
+    },
+    "location": {
+      "default": "",
+      "title": "Location",
+      "type": "string"
+    },
+    "apply_url": {
+      "default": "",
+      "title": "Apply Url",
+      "type": "string"
     }
   },
   "required": [

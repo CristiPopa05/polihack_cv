@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
-from typing import Protocol, TypeVar
+from typing import Protocol, TypeVar, get_args
 
 from filelock import FileLock
 from pydantic import Field, ValidationError
@@ -23,6 +23,7 @@ from .schemas import (
     TailoredCV,
 )
 from .schemas.cv import Schema
+from .schemas.job import JobListing
 
 T = TypeVar("T")
 
@@ -94,6 +95,10 @@ class StoreProtocol(Protocol):
 
     def save_job_matches(self, user_id: str, matches: list[JobMatch]) -> int: ...
 
+    def save_jobs(self, user_id: str, jobs: list[dict]) -> None: ...
+
+    def update_application(self, user_id: str, job_id: str, changes: dict) -> None: ...
+
 
 class AuthAccount(Schema):
     email: str
@@ -108,6 +113,8 @@ class UserRecord(Schema):
     auth: AuthAccount | None = None
     custom_jobs: dict[str, JobPosting] = Field(default_factory=dict)
     job_matches: dict[str, JobMatch] = Field(default_factory=dict)
+    # Job search results cached per user (job_search / career routes).
+    jobs: dict[str, JobListing] = Field(default_factory=dict)
 
 
 # Internal fields that are not part of the public user/dashboard payload.
@@ -324,6 +331,30 @@ class JsonStore:
 
         return self._transaction(update, write=True)
 
+    def save_jobs(self, user_id: str, jobs: list[dict]) -> None:
+        validated = {
+            job.id: job for job in (JobListing.model_validate(item) for item in jobs)
+        }
+
+        def update(records):
+            record = records.setdefault(user_id, UserRecord())
+            record.jobs.update(validated)
+            if len(record.jobs) > 250:
+                record.jobs = dict(list(record.jobs.items())[-250:])
+
+        self._transaction(update, write=True)
+
+    def update_application(self, user_id: str, job_id: str, changes: dict) -> None:
+        def update(records):
+            record = records.get(user_id)
+            if record is None or job_id not in record.applications:
+                raise KeyError(job_id)
+            data = record.applications[job_id].model_dump()
+            data.update(changes)
+            record.applications[job_id] = Application.model_validate(data)
+
+        self._transaction(update, write=True)
+
 
 def _decode_jsonb(value):
     return json.loads(value) if isinstance(value, str) else value
@@ -383,10 +414,25 @@ class PostgresStore:
                 ).fetchall()
                 app_rows = conn.execute(
                     """
-                    SELECT job_id, job_data, tailored_cv, status
+                    SELECT job_id, job_data, tailored_cv, status,
+                           cover_message, cover_subject
                     FROM public.applications
                     WHERE user_id = %s
                     ORDER BY id ASC
+                    """,
+                    (user_id,),
+                ).fetchall()
+                job_rows = conn.execute(
+                    """
+                    SELECT j.id, j.title, j.company, j.description, j.platform,
+                           j.location, j.apply_url, j.published_at,
+                           j.description_complete, j.salary,
+                           m.overall_score, m.why_it_fits, m.matched_skills
+                    FROM public.job_matches m
+                    JOIN public.jobs j ON j.id = m.job_id
+                    WHERE m.user_id = %s AND j.source = 'search'
+                    ORDER BY m.created_at DESC
+                    LIMIT 250
                     """,
                     (user_id,),
                 ).fetchall()
@@ -404,12 +450,35 @@ class PostgresStore:
                     job_data=JobInput.model_validate(_decode_jsonb(row[1])),
                     tailored_cv=TailoredCV.model_validate(_decode_jsonb(row[2])),
                     status=row[3],
+                    cover_letter=row[4],
+                    subject=row[5],
                 )
                 for row in app_rows
             }
+            jobs = {
+                row[0]: JobListing(
+                    id=row[0],
+                    title=row[1],
+                    company=row[2],
+                    description=row[3],
+                    platform=row[4],
+                    location=row[5],
+                    apply_url=row[6],
+                    published_at=row[7],
+                    description_complete=row[8],
+                    salary=row[9],
+                    match_score=row[10],
+                    match_reasoning=row[11],
+                    matched_skills=_decode_jsonb(row[12]),
+                )
+                for row in reversed(job_rows)
+            }
             return UserRecord(
-                history=history, profile=profile, applications=applications
-            ).model_dump(mode="json")
+                history=history,
+                profile=profile,
+                applications=applications,
+                jobs=jobs,
+            ).model_dump(mode="json", exclude=_PRIVATE_FIELDS)
         except StorageError:
             raise
         except Exception as exc:
@@ -495,6 +564,8 @@ class PostgresStore:
                         tailored_cv = EXCLUDED.tailored_cv,
                         match_score = EXCLUDED.match_score,
                         status = EXCLUDED.status,
+                        cover_message = '',
+                        cover_subject = '',
                         updated_at = now()
                     """,
                     (
@@ -595,7 +666,8 @@ class PostgresStore:
 
     _JOB_COLUMNS = (
         "id, title, company, location, work_mode, level, platform, salary, "
-        "apply_url, apply_email, description, requirements, required_skills, owner_id"
+        "apply_url, apply_email, description, requirements, required_skills, "
+        "owner_id, source"
     )
 
     @staticmethod
@@ -615,6 +687,7 @@ class PostgresStore:
             json.dumps(job.requirements, ensure_ascii=False),
             json.dumps(job.required_skills, ensure_ascii=False),
             job.owner_id,
+            "user" if job.owner_id else "catalog",
         )
 
     @staticmethod
@@ -664,7 +737,7 @@ class PostgresStore:
                         f"""
                         INSERT INTO public.jobs ({self._JOB_COLUMNS})
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                                %s::jsonb, %s::jsonb, %s)
+                                %s::jsonb, %s::jsonb, %s, %s)
                         ON CONFLICT (id) DO NOTHING
                         """,
                         [self._job_params(job) for job in load_sample_jobs()],
@@ -746,7 +819,7 @@ class PostgresStore:
                     f"""
                     INSERT INTO public.jobs ({self._JOB_COLUMNS})
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                            %s::jsonb, %s::jsonb, %s)
+                            %s::jsonb, %s::jsonb, %s, %s)
                     ON CONFLICT (id) DO UPDATE SET
                         title = EXCLUDED.title,
                         company = EXCLUDED.company,
@@ -786,6 +859,99 @@ class PostgresStore:
             raise
         except Exception as exc:
             raise StorageError("Could not save job matches to the database.") from exc
+
+    def save_jobs(self, user_id: str, jobs: list[dict]) -> None:
+        """Store job search results as shared 'search' jobs plus this user's scores."""
+        listings = [JobListing.model_validate(item) for item in jobs]
+        if not listings:
+            return
+        try:
+            with self._connect() as conn:
+                self._ensure_user(conn, user_id)
+                for job in listings:
+                    conn.execute(
+                        """
+                        INSERT INTO public.jobs
+                            (id, title, company, description, platform, location,
+                             apply_url, published_at, description_complete, salary,
+                             source)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'search')
+                        ON CONFLICT (id) DO UPDATE SET
+                            title = EXCLUDED.title,
+                            company = EXCLUDED.company,
+                            description = CASE
+                                WHEN EXCLUDED.description_complete
+                                  OR NOT public.jobs.description_complete
+                                THEN EXCLUDED.description
+                                ELSE public.jobs.description END,
+                            description_complete = public.jobs.description_complete
+                                OR EXCLUDED.description_complete,
+                            platform = EXCLUDED.platform,
+                            location = EXCLUDED.location,
+                            apply_url = EXCLUDED.apply_url,
+                            published_at = EXCLUDED.published_at,
+                            salary = EXCLUDED.salary
+                        WHERE public.jobs.source = 'search'
+                        """,
+                        (
+                            job.id,
+                            job.title,
+                            job.company,
+                            job.description,
+                            job.platform,
+                            job.location,
+                            job.apply_url,
+                            job.published_at,
+                            job.description_complete,
+                            job.salary,
+                        ),
+                    )
+                    self._upsert_match(
+                        conn,
+                        user_id,
+                        JobMatch(
+                            job_id=job.id,
+                            overall_score=job.match_score,
+                            matched_skills=job.matched_skills,
+                            why_it_fits=job.match_reasoning,
+                        ),
+                    )
+        except StorageError:
+            raise
+        except Exception as exc:
+            raise StorageError("Could not save job search results.") from exc
+
+    _APPLICATION_COLUMNS = {
+        "status": "status",
+        "cover_letter": "cover_message",
+        "subject": "cover_subject",
+    }
+
+    def update_application(self, user_id: str, job_id: str, changes: dict) -> None:
+        unknown = set(changes) - set(self._APPLICATION_COLUMNS)
+        if unknown:
+            raise ValueError(f"Unsupported application fields: {sorted(unknown)}")
+        allowed = get_args(Application.model_fields["status"].annotation)
+        if "status" in changes and changes["status"] not in allowed:
+            raise ValueError(f"Unsupported application status: {changes['status']}")
+        if not changes:
+            return
+        assignments = ", ".join(
+            f"{self._APPLICATION_COLUMNS[key]} = %s" for key in changes
+        )
+        try:
+            with self._connect() as conn:
+                cursor = conn.execute(
+                    f"UPDATE public.applications SET {assignments}, updated_at = now() "
+                    "WHERE user_id = %s AND job_id = %s",
+                    (*changes.values(), user_id, job_id),
+                )
+                if cursor.rowcount == 0:
+                    raise KeyError(job_id)
+        except (KeyError, StorageError):
+            raise
+        except Exception as exc:
+            raise StorageError("Could not update the application.") from exc
 
 
 def create_store(settings: Settings | None = None) -> StoreProtocol:

@@ -12,12 +12,12 @@ from fastapi.responses import JSONResponse
 
 from . import agents
 from .api.auth import build_auth_router
+from .api.career import build_career_router, onboarding_state
 from .api.cv import build_cv_router
 from .api.jobs import build_jobs_router
 from .core.config import Settings
 from .schemas import (
     ChatRequest,
-    ChatResponse,
     DashboardResponse,
     FormAnswersResponse,
     FormQuestionsRequest,
@@ -25,7 +25,10 @@ from .schemas import (
     MasterProfile,
     TailoredCV,
 )
+from .schemas.cv import InterviewResponse
+from .schemas.job import JobListing
 from .services.cv_parser import CVImportError
+from .services.job_search import hydrate_job
 from .services.llm_client import AIOutputError, AIUnavailable
 from .services.profiles import missing_fields
 from .storage import StorageError, StoreProtocol, create_store
@@ -102,6 +105,12 @@ def create_app(
         )
     )
 
+    app.include_router(
+        build_career_router(
+            store=app.state.store, user_lock=user_lock, ai_options=ai_options
+        )
+    )
+
     @app.exception_handler(CVImportError)
     async def cv_import_error(_request: Request, exc: CVImportError):
         return error(exc.status_code, exc.code, str(exc))
@@ -147,8 +156,8 @@ def create_app(
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/api/interview", response_model=ChatResponse, tags=["Interview"])
-    async def interview(body: ChatRequest) -> ChatResponse:
+    @app.post("/api/interview", response_model=InterviewResponse, tags=["Interview"])
+    async def interview(body: ChatRequest) -> dict:
         async with user_lock(body.user_id):
             user = await asyncio.to_thread(app.state.store.get_user, body.user_id)
             history = [*user["history"], {"role": "user", "content": body.message}]
@@ -159,7 +168,15 @@ def create_app(
             await asyncio.to_thread(
                 app.state.store.update_interview, body.user_id, history, profile
             )
-        return ChatResponse(agent_reply=reply, profile=profile)
+        state = onboarding_state({"profile": profile.model_dump(), "history": history})
+        return {
+            "agent_reply": reply,
+            "profile": profile.model_dump(),
+            "history": history,
+            "ready_for_search": state["ready_for_search"],
+            "missing_fields": state["missing_fields"],
+            "progress": state["progress"],
+        }
 
     @app.post("/api/tailor-job", response_model=TailoredCV, tags=["Jobs"])
     async def tailor_job(body: JobInput):
@@ -171,6 +188,28 @@ def create_app(
                     409,
                     "profile_incomplete",
                     "Complete target roles, skills and one experience/project first.",
+                )
+            cached = user.get("jobs", {}).get(body.job_id)
+            if cached:
+                listing = await hydrate_job(JobListing.model_validate(cached))
+                await asyncio.to_thread(
+                    app.state.store.save_jobs, body.user_id, [listing.model_dump()]
+                )
+                if not listing.description_complete:
+                    return error(
+                        409,
+                        "job_description_unavailable",
+                        "Platforma nu a furnizat descrierea completă. Deschide anunțul original; nu generăm un CV pe baza unui titlu incomplet.",
+                    )
+                body = body.model_copy(
+                    update={
+                        "description": listing.description,
+                        "company": listing.company,
+                        "title": listing.title,
+                        "platform": listing.platform,
+                        "location": listing.location,
+                        "apply_url": listing.apply_url,
+                    }
                 )
             cv = await agents.tailor_cv_for_job(profile, body, **ai_options())
             await asyncio.to_thread(

@@ -7,18 +7,20 @@ import {
   useState,
 } from 'react';
 import {
-  answerQuestions,
   getMatchedJobs,
   importCVText,
   interviewStep,
   loadWorkspace,
+  startInterview,
   login as apiLogin,
-  saveJob as apiSaveJob,
   saveCV as apiSaveCV,
   tailorCV as apiTailorCV,
   uploadCV as apiUploadCV,
+  prepareApplication,
+  updateApplicationStatus,
+  saveInterviewSection,
+  prepareMasterCV,
 } from '@/services/api';
-import { scoreJob } from '@/services/contracts';
 
 const AppContext = createContext(null);
 const SESSION_KEY = 'jobpilot_local_session';
@@ -30,44 +32,69 @@ function storedUser() {
     return null;
   }
 }
-
 export function AppProvider({ children }) {
   const [user, setUser] = useState(storedUser);
   const [masterCV, setMasterCV] = useState(null);
+  const [conversation, setConversation] = useState([]);
+  const [readyForSearch, setReadyForSearch] = useState(false);
+  const [missingFields, setMissingFields] = useState([]);
+  const [interviewProgress, setInterviewProgress] = useState(null);
   const [jobs, setJobs] = useState([]);
+  const [sources, setSources] = useState([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobsLoaded, setJobsLoaded] = useState(false);
   const [selectedJobIds, setSelectedJobIds] = useState([]);
   const [tailoredByJobId, setTailoredByJobId] = useState({});
   const [tailoringLoading, setTailoringLoading] = useState(false);
   const [workspaceLoading, setWorkspaceLoading] = useState(Boolean(user));
-  const [applyQueue, setApplyQueue] = useState([]);
   const [applicationHistory, setApplicationHistory] = useState([]);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const currentUser = useRef(user);
   currentUser.current = user;
-  const inFlight = useRef(null);
-
+  const tailorFlight = useRef(null);
+  const searchFlight = useRef(null);
+  const startFlight = useRef(null);
   const report = useCallback(
     (err) => setError(err.message || 'Cererea nu a putut fi finalizată.'),
     []
   );
+  const acceptInterview = useCallback((state) => {
+    setMasterCV(state.cv);
+    setConversation(state.history || []);
+    setReadyForSearch(Boolean(state.ready_for_search));
+    setMissingFields(state.missing_fields || []);
+    setInterviewProgress(state.progress || null);
+  }, []);
+  const beginInterview = useCallback(async () => {
+    if (!user) return;
+    if (startFlight.current) return startFlight.current;
+    const owner = user.id;
+    const pending = startInterview(user)
+      .then((state) => {
+        if (currentUser.current?.id === owner) acceptInterview(state);
+        return state;
+      })
+      .catch((err) => {
+        report(err);
+        throw err;
+      })
+      .finally(() => {
+        if (startFlight.current === pending) startFlight.current = null;
+      });
+    startFlight.current = pending;
+    return pending;
+  }, [user, acceptInterview, report]);
   useEffect(() => {
     if (!user) return;
     let active = true;
     setWorkspaceLoading(true);
-    loadWorkspace(user)
-      .then(async (workspace) => {
-        const { jobs: samples } = await getMatchedJobs(workspace.cv, user);
+    Promise.all([loadWorkspace(user), beginInterview()])
+      .then(([workspace]) => {
         if (!active) return;
-        setMasterCV(workspace.cv);
-        setJobs([
-          ...workspace.savedJobs,
-          ...samples.filter(
-            (job) => !workspace.savedJobs.some((saved) => saved.id === job.id)
-          ),
-        ]);
         setTailoredByJobId(workspace.tailoredByJobId);
         setApplicationHistory(workspace.applications);
+        setJobs(workspace.savedJobs);
         setError('');
       })
       .catch((err) => {
@@ -79,14 +106,13 @@ export function AppProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [user, revision, report]);
-
+  }, [user, revision, beginInterview, report]);
   const loginUser = useCallback(async (credentials) => {
     const result = await apiLogin(credentials);
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(result.user));
     } catch {
-      /* Optional local persistence */
+      /* Optional browser storage. */
     }
     setWorkspaceLoading(true);
     setError('');
@@ -98,201 +124,227 @@ export function AppProvider({ children }) {
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem('jobpilot_token');
     } catch {
-      /* Optional storage */
+      /* Optional browser storage. */
     }
     setUser(null);
     setMasterCV(null);
+    setConversation([]);
+    setInterviewProgress(null);
+    setReadyForSearch(false);
     setJobs([]);
+    setSources([]);
     setSelectedJobIds([]);
     setTailoredByJobId({});
-    setApplyQueue([]);
     setApplicationHistory([]);
     setError('');
     setWorkspaceLoading(false);
+    setJobsLoaded(false);
+    setJobsLoading(false);
     setTailoringLoading(false);
-    inFlight.current = null;
+    tailorFlight.current = null;
+    searchFlight.current = null;
+    startFlight.current = null;
   }, []);
-
-  const acceptCV = useCallback(async (cv, owner) => {
-    if (currentUser.current?.id !== owner.id) return cv;
+  const profileChanged = useCallback((cv) => {
     setMasterCV(cv);
+    setJobsLoaded(false);
     setSelectedJobIds([]);
     setTailoredByJobId({});
-    setApplyQueue([]);
-    const { jobs: saved } = await getMatchedJobs(cv, owner);
-    if (currentUser.current?.id === owner.id)
-      setJobs((previous) => [
-        ...previous
-          .filter(
-            (job) => !job.isDemo && !saved.some((item) => item.id === job.id)
-          )
-          .map((job) => scoreJob(job, cv)),
-        ...saved,
-      ]);
-    return cv;
   }, []);
   const handleUploadCV = useCallback(
     async (file) => {
       setError('');
       try {
         const { cv } = await apiUploadCV(file, user);
-        return await acceptCV(cv, user);
+        profileChanged(cv);
+        await beginInterview();
+        return cv;
       } catch (err) {
         report(err);
         throw err;
       }
     },
-    [user, acceptCV, report]
+    [user, profileChanged, beginInterview, report]
+  );
+  const handleImportText = useCallback(
+    async (text) => {
+      setError('');
+      try {
+        const { cv } = await importCVText(text, user);
+        profileChanged(cv);
+        await beginInterview();
+        return cv;
+      } catch (err) {
+        report(err);
+        throw err;
+      }
+    },
+    [user, profileChanged, beginInterview, report]
   );
   const handleSaveCV = useCallback(
     async (draft) => {
       setError('');
       try {
         const { cv } = await apiSaveCV(draft, user);
-        return await acceptCV(cv, user);
+        profileChanged(cv);
+        await beginInterview();
+        return cv;
       } catch (err) {
         report(err);
         throw err;
       }
     },
-    [user, acceptCV, report]
-  );
-  const handleImportText = useCallback(
-    async (text, role) => {
-      setError('');
-      try {
-        const { cv } = await importCVText(text, user, role);
-        return await acceptCV(cv, user);
-      } catch (err) {
-        report(err);
-        throw err;
-      }
-    },
-    [user, acceptCV, report]
+    [user, profileChanged, beginInterview, report]
   );
   const handleInterview = useCallback(
     async (message) => {
       setError('');
       try {
         const result = await interviewStep(message, user);
-        await acceptCV(result.cv, user);
+        acceptInterview(result);
+        setJobsLoaded(false);
         return result;
       } catch (err) {
         report(err);
         throw err;
       }
     },
-    [user, acceptCV, report]
+    [user, acceptInterview, report]
   );
-  const addJob = useCallback(
-    (draft) => {
-      const job = scoreJob(
-        {
-          ...draft,
-          id: `custom_${crypto.randomUUID()}`,
-          platform: 'Anunț introdus',
-          isDemo: false,
-          location: '',
-          workMode: '',
-          level: '',
-          requirements: [],
-          requiredSkills: draft.requiredSkills || [],
-        },
-        masterCV
-      );
-      // Shown immediately, then saved to the jobs table; rolled back on failure.
-      setJobs((previous) => [job, ...previous]);
-      setSelectedJobIds((previous) => [...previous, job.id]);
-      const owner = user;
-      return apiSaveJob(job, owner).catch((err) => {
-        if (currentUser.current?.id !== owner?.id) return;
-        setJobs((previous) => previous.filter((item) => item.id !== job.id));
-        setSelectedJobIds((previous) => previous.filter((id) => id !== job.id));
+  const handleSectionAnswer = useCallback(
+    async (section, values) => {
+      setError('');
+      try {
+        const result = await saveInterviewSection(section, values, user);
+        acceptInterview(result);
+        setJobsLoaded(false);
+        return result;
+      } catch (err) {
         report(err);
-      });
+        throw err;
+      }
     },
-    [masterCV, user, report]
+    [user, acceptInterview, report]
   );
-  const toggleSelectJob = useCallback(
-    (id) =>
-      setSelectedJobIds((previous) =>
-        previous.includes(id)
-          ? previous.filter((item) => item !== id)
-          : [...previous, id]
+  const handlePrepareMaster = useCallback(async () => {
+    setError('');
+    try {
+      const result = await prepareMasterCV(user);
+      acceptInterview(result);
+      return result;
+    } catch (err) {
+      report(err);
+      throw err;
+    }
+  }, [user, acceptInterview, report]);
+  const searchJobs = useCallback(
+    async (query = '', location = '') => {
+      if (searchFlight.current) return searchFlight.current;
+      setJobsLoading(true);
+      setError('');
+      const owner = user.id;
+      const pending = getMatchedJobs(masterCV, user, query, location)
+        .then((result) => {
+          if (currentUser.current?.id === owner) {
+            setJobs(result.jobs);
+            setSources(result.sources);
+            setJobsLoaded(true);
+            setSelectedJobIds([]);
+          }
+          return result;
+        })
+        .catch((err) => {
+          report(err);
+          throw err;
+        })
+        .finally(() => {
+          if (searchFlight.current === pending) searchFlight.current = null;
+          if (currentUser.current?.id === owner) setJobsLoading(false);
+        });
+      searchFlight.current = pending;
+      return pending;
+    },
+    [user, masterCV, report]
+  );
+  const updateJob = useCallback(
+    (job) =>
+      setJobs((items) =>
+        items.map((item) => (item.id === job.id ? job : item))
       ),
     []
   );
-  const selectJobsPreset = useCallback((ids) => setSelectedJobIds(ids), []);
-
+  const toggleSelectJob = useCallback(
+    (id) =>
+      setSelectedJobIds((items) =>
+        items.includes(id)
+          ? items.filter((item) => item !== id)
+          : [...items, id]
+      ),
+    []
+  );
   const generateTailoredForSelected = useCallback(
-    (idsOverride) => {
-      if (inFlight.current) return inFlight.current;
-      const ids = idsOverride || selectedJobIds;
+    (overrideIds, force = false) => {
+      if (tailorFlight.current) return tailorFlight.current;
+      const ids = overrideIds || selectedJobIds;
       const targets = jobs.filter(
-        (job) => ids.includes(job.id) && !tailoredByJobId[job.id]
+        (job) => ids.includes(job.id) && (force || !tailoredByJobId[job.id])
       );
       if (!targets.length) return Promise.resolve([]);
       setError('');
       setTailoringLoading(true);
       const owner = user.id;
-      const promise = apiTailorCV(masterCV, targets, user, (item) => {
+      const pending = apiTailorCV(masterCV, targets, user, (item) => {
         if (currentUser.current?.id !== owner) return;
         setTailoredByJobId((previous) => ({ ...previous, [item.jobId]: item }));
-        setApplicationHistory((previous) => [
+        const job = targets.find((entry) => entry.id === item.jobId);
+        setApplicationHistory((items) => [
           {
             id: `application_${item.jobId}`,
             jobId: item.jobId,
             jobTitle: item.jobTitle,
             company: item.company,
-            fileName: item.fileName,
-            matchScore: item.afterScore,
-            status: 'Pregătit',
             platform: item.platform,
-            message: item.coverMessage,
+            applyUrl: job.applyUrl,
+            matchScore: item.afterScore,
+            status: 'ready',
+            message: '',
+            subject: '',
+            tailored: item.backendCV,
           },
-          ...previous.filter((entry) => entry.jobId !== item.jobId),
+          ...items.filter((entry) => entry.jobId !== item.jobId),
         ]);
       })
         .then(({ tailoredCVs }) => tailoredCVs)
         .catch((err) => {
-          if (currentUser.current?.id === owner) report(err);
+          report(err);
           throw err;
         })
         .finally(() => {
-          if (inFlight.current === promise) inFlight.current = null;
+          if (tailorFlight.current === pending) tailorFlight.current = null;
           if (currentUser.current?.id === owner) setTailoringLoading(false);
         });
-      inFlight.current = promise;
-      return promise;
+      tailorFlight.current = pending;
+      return pending;
     },
     [jobs, masterCV, selectedJobIds, tailoredByJobId, user, report]
   );
-
-  const prepareApplicationQueue = useCallback(() => {
-    const items = selectedJobIds
-      .map((id) => tailoredByJobId[id])
-      .filter(Boolean)
-      .map((item) => ({
-        id: `queue_${item.jobId}`,
-        jobId: item.jobId,
-        jobTitle: item.jobTitle,
-        company: item.company,
-        platform: item.platform,
-        channel: item.channel,
-        applyTarget: item.applyTarget,
-        fileName: item.fileName,
-        matchScore: item.afterScore,
-        message: item.coverMessage,
-        status: 'Pregătit',
-      }));
-    setApplyQueue(items);
-    return items;
-  }, [selectedJobIds, tailoredByJobId]);
-  const requestAnswers = useCallback(
-    async (questions) => {
+  const preparePersonalApplication = useCallback(
+    async (id) => {
       setError('');
       try {
-        return await answerQuestions(questions, user);
+        const result = await prepareApplication(id, user);
+        setApplicationHistory((items) =>
+          items.map((item) =>
+            item.jobId === id
+              ? {
+                  ...item,
+                  message: result.cover_letter,
+                  subject: result.subject,
+                }
+              : item
+          )
+        );
+        return result;
       } catch (err) {
         report(err);
         throw err;
@@ -300,54 +352,64 @@ export function AppProvider({ children }) {
     },
     [user, report]
   );
-  const unavailable = useCallback(async () => {
-    report(
-      new Error(
-        'Trimiterea automată nu este încă implementată. Nu a fost trimisă nicio aplicație.'
-      )
-    );
-  }, [report]);
-
-  const value = {
-    user,
-    masterCV,
-    jobs,
-    jobsLoading: workspaceLoading,
-    workspaceLoading,
-    error,
-    clearError: () => setError(''),
-    reloadWorkspace: () => setRevision((value) => value + 1),
-    selectedJobIds,
-    tailoredByJobId,
-    tailoringLoading,
-    applyQueue,
-    applicationHistory,
-    loginUser,
-    registerUser: loginUser,
-    logoutUser,
-    handleUploadCV,
-    handleSaveCV,
-    handleImportText,
-    handleInterview,
-    toggleSelectJob,
-    selectJobsPreset,
-    generateTailoredForSelected,
-    prepareApplicationQueue,
-    addJob,
-    requestAnswers,
-    updateTailoredCV: () => {}, // Source-backed results are read-only; edit the master profile instead.
-    updateQueueMessage: (id, message) =>
-      setApplyQueue((items) =>
-        items.map((item) => (item.jobId === id ? { ...item, message } : item))
-      ),
-    removeQueueItem: (id) =>
-      setApplyQueue((items) => items.filter((item) => item.jobId !== id)),
-    sendQueuedApplications: unavailable,
-    retryFailedApplication: unavailable,
-  };
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  const markApplication = useCallback(
+    async (id, status) => {
+      setError('');
+      try {
+        await updateApplicationStatus(id, status, user);
+        setApplicationHistory((items) =>
+          items.map((item) => (item.jobId === id ? { ...item, status } : item))
+        );
+      } catch (err) {
+        report(err);
+        throw err;
+      }
+    },
+    [user, report]
+  );
+  return (
+    <AppContext.Provider
+      value={{
+        user,
+        masterCV,
+        conversation,
+        readyForSearch,
+        missingFields,
+        interviewProgress,
+        handleSectionAnswer,
+        handlePrepareMaster,
+        jobs,
+        sources,
+        jobsLoading,
+        jobsLoaded,
+        workspaceLoading,
+        error,
+        clearError: () => setError(''),
+        reloadWorkspace: () => setRevision((value) => value + 1),
+        selectedJobIds,
+        tailoredByJobId,
+        tailoringLoading,
+        applicationHistory,
+        applyQueue: [],
+        loginUser,
+        logoutUser,
+        beginInterview,
+        handleUploadCV,
+        handleImportText,
+        handleSaveCV,
+        handleInterview,
+        searchJobs,
+        updateJob,
+        toggleSelectJob,
+        generateTailoredForSelected,
+        preparePersonalApplication,
+        markApplication,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
 }
-
 export function useApp() {
   const context = useContext(AppContext);
   if (!context) throw new Error('useApp trebuie folosit în AppProvider');

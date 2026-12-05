@@ -33,7 +33,7 @@ export function MobileShell({ children, showNav = true }) {
                   JobPilot AI
                 </span>
                 <span className="text-[11px] font-medium text-[#5C6660] leading-tight">
-                  {user?.fullName || 'Mod Demo'}
+                  {user?.fullName || 'Profilul tău'}
                 </span>
               </div>
             </div>
@@ -72,7 +72,7 @@ export function MobileShell({ children, showNav = true }) {
           ) : null}
           {workspaceLoading && showNav ? (
             <p role="status" className="py-10 text-center">
-              Se încarcă profilul salvat…
+              Pregătim profilul și întrebările pentru tine…
             </p>
           ) : (
             children

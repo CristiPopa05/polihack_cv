@@ -19,6 +19,8 @@ class Application(Schema):
     job_data: JobInput
     tailored_cv: TailoredCV
     status: Literal["ready", "applied", "interview", "rejected"] = "ready"
+    cover_letter: str = ""
+    subject: str = ""
 
 
 class DashboardResponse(Schema):

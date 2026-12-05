@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Experience": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "default": "work",
+          "enum": [
+            "work",
+            "project",
+            "volunteer"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "role": {
+          "default": "",
+          "title": "Role",
+          "type": "string"
+        },
+        "company": {
+          "default": "",
+          "title": "Company",
+          "type": "string"
+        },
+        "period": {
+          "default": "",
+          "title": "Period",
+          "type": "string"
+        },
+        "highlights": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Highlights",
+          "type": "array"
+        }
+      },
+      "title": "Experience",
+      "type": "object"
+    },
+    "HistoryMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "pattern": "^(user|assistant)$",
+          "title": "Role",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "title": "HistoryMessage",
+      "type": "object"
+    },
+    "MasterProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "full_name": {
+          "default": "",
+          "title": "Full Name",
+          "type": "string"
+        },
+        "email": {
+          "default": "",
+          "title": "Email",
+          "type": "string"
+        },
+        "phone": {
+          "default": "",
+          "title": "Phone",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "links": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Links",
+          "type": "object"
+        },
+        "target_roles": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Target Roles",
+          "type": "array"
+        },
+        "location_preference": {
+          "default": "",
+          "title": "Location Preference",
+          "type": "string"
+        },
+        "salary_expectation": {
+          "default": "",
+          "title": "Salary Expectation",
+          "type": "string"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "experience": {
+          "items": {
+            "$ref": "#/$defs/Experience"
+          },
+          "title": "Experience",
+          "type": "array"
+        },
+        "education": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Education",
+          "type": "array"
+        },
+        "industry": {
+          "default": "",
+          "title": "Industry",
+          "type": "string"
+        },
+        "work_mode": {
+          "default": "",
+          "title": "Work Mode",
+          "type": "string"
+        },
+        "employment_type": {
+          "default": "",
+          "title": "Employment Type",
+          "type": "string"
+        },
+        "availability": {
+          "default": "",
+          "title": "Availability",
+          "type": "string"
+        },
+        "languages": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Languages",
+          "type": "array"
+        },
+        "certifications": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Certifications",
+          "type": "array"
+        },
+        "experience_status": {
+          "default": "unknown",
+          "enum": [
+            "unknown",
+            "none",
+            "some"
+          ],
+          "title": "Experience Status",
+          "type": "string"
+        },
+        "writing_samples": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Writing Samples",
+          "type": "array"
+        },
+        "reviewed_sections": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reviewed Sections",
+          "type": "array"
+        },
+        "section_outcomes": {
+          "additionalProperties": {
+            "enum": [
+              "confirmed",
+              "none",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "title": "Section Outcomes",
+          "type": "object"
+        },
+        "interview_plan_version": {
+          "default": 0,
+          "title": "Interview Plan Version",
+          "type": "integer"
+        },
+        "is_complete": {
+          "default": false,
+          "title": "Is Complete",
+          "type": "boolean"
+        }
+      },
+      "title": "MasterProfile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "profile": {
+      "$ref": "#/$defs/MasterProfile"
+    },
+    "history": {
+      "items": {
+        "$ref": "#/$defs/HistoryMessage"
+      },
+      "title": "History",
+      "type": "array"
+    },
+    "missing_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing Fields",
+      "type": "array"
+    },
+    "ready_for_search": {
+      "title": "Ready For Search",
+      "type": "boolean"
+    },
+    "progress": {
+      "additionalProperties": true,
+      "title": "Progress",
+      "type": "object"
+    }
+  },
+  "required": [
+    "profile",
+    "history",
+    "missing_fields",
+    "ready_for_search"
+  ],
+  "title": "OnboardingState",
+  "type": "object"
+}

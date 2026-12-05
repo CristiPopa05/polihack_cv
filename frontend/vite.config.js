@@ -10,6 +10,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
+    build: {
+      rollupOptions: {
+        output: { manualChunks: { 'pdf-engine': ['pdfjs-dist'] } },
+      },
+    },
     plugins: [react(), tailwindcss(), qrcode()],
     resolve: {
       alias: {

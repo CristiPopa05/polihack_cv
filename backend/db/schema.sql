@@ -48,6 +48,13 @@ alter table public.jobs
 alter table public.jobs
     add column if not exists required_skills jsonb not null default '[]'::jsonb;
 create index if not exists idx_jobs_owner_id on public.jobs (owner_id);
+-- source: 'catalog' (shipped demo jobs), 'user' (added by hand), 'search' (job search results).
+alter table public.jobs
+    add column if not exists source text not null default 'catalog';
+alter table public.jobs
+    add column if not exists published_at text not null default '';
+alter table public.jobs
+    add column if not exists description_complete boolean not null default false;
 
 create table if not exists public.job_matches (
     user_id          text not null references public.users(id) on delete cascade,

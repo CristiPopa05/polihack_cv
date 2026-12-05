@@ -23,8 +23,22 @@ from app.schemas import (  # noqa: E402
     ProfileSaveRequest,
     TailoredCV,
 )
+from app.schemas.cv import (  # noqa: E402
+    InterviewResponse,
+    InterviewStartRequest,
+    OnboardingState,
+    SectionAnswerRequest,  # noqa: E402
+)
+from app.schemas.job import JobListing, JobSearchRequest, JobSearchResponse  # noqa: E402
 
 MODELS = [
+    SectionAnswerRequest,
+    InterviewStartRequest,
+    InterviewResponse,
+    OnboardingState,
+    JobSearchResponse,
+    JobSearchRequest,
+    JobListing,
     CVImportOptions,
     CVImportRequest,
     CVImportResponse,

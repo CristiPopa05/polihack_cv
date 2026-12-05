@@ -58,15 +58,17 @@ class FakeConnection:
             rows = [(m[1], m[2]) for m in self.messages if m[0] == uid]
             return SimpleNamespace(fetchall=lambda: rows)
         if sql.startswith(
-            "SELECT job_id, job_data, tailored_cv, status FROM public.applications"
+            "SELECT job_id, job_data, tailored_cv, status, cover_message,"
         ):
             uid = params[0]
             rows = [
-                (jid, data["job_data"], data["tailored_cv"], data["status"])
+                (jid, data["job_data"], data["tailored_cv"], data["status"], "", "")
                 for (u, jid), data in self.applications.items()
                 if u == uid
             ]
             return SimpleNamespace(fetchall=lambda: rows)
+        if sql.startswith("SELECT j.id, j.title") and "FROM public.job_matches" in sql:
+            return SimpleNamespace(fetchall=lambda: [])
         if sql.startswith("INSERT INTO public.master_profiles"):
             uid, profile_json, _is_complete = params
             self.profiles[uid] = json.loads(profile_json)
