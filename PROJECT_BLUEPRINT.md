@@ -612,4 +612,3 @@ When working on the **Mobile-First Frontend role** alongside teammates' Cloudfla
   - **Tactile Components & Typography:** 3D pressable buttons (`rounded-2xl min-h-[48px] border-b-4 active:border-b-0 active:translate-y-1 transition-all`), `rounded-3xl` job cards with match badge & selection state, step-by-step chip-based CV builder with top progress bar; **Plus Jakarta Sans / Nunito** headings + **Inter / DM Sans** body (`15px–16px` min on mobile to prevent iOS Safari auto-zoom).
 - **Testing & Deployment:** Local mobile preview via `vite-plugin-qrcode` (`npm run dev -- --host`), 4G external testing via `cloudflared tunnel --url http://localhost:5173`, production deploy on **Cloudflare Pages** (`npm run build`, output `dist`, env `VITE_API_URL`).
 - **Workspace Agent Rules & Skills:** Maintained in `.agents/rules/frontend-mobile-first.md` and `.agents/skills/jobpilot-frontend/SKILL.md`.
-
