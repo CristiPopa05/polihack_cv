@@ -1,0 +1,198 @@
+"""Run from backend/: uvicorn app.main:app --reload"""
+
+import asyncio
+from contextlib import asynccontextmanager
+from weakref import WeakValueDictionary
+
+import anthropic
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from . import agents
+from .core.config import Settings
+from .schemas import (
+    ChatRequest,
+    ChatResponse,
+    DashboardResponse,
+    FormAnswersResponse,
+    FormQuestionsRequest,
+    JobInput,
+    MasterProfile,
+    TailoredCV,
+)
+from .services.llm_client import AIOutputError, AIUnavailable
+from .storage import JsonStore, StorageError
+
+
+def create_app(
+    settings: Settings | None = None, store: JsonStore | None = None
+) -> FastAPI:
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if settings.anthropic_api_key.get_secret_value().strip():
+            async with anthropic.AsyncAnthropic(
+                api_key=settings.anthropic_api_key.get_secret_value(),
+                timeout=settings.ai_timeout_seconds,
+                max_retries=1,
+            ) as client:
+                app.state.ai_client = client
+                yield
+        else:
+            app.state.ai_client = None
+            yield
+
+    app = FastAPI(
+        title="AI Job Hunter API",
+        version="1.0.0",
+        lifespan=lifespan,
+        description="Interview → master profile → source-grounded job CV → application answers. "
+        "Local hackathon API; user_id identifies a demo profile, without authentication.",
+    )
+    app.state.settings = settings
+    app.state.store = store or JsonStore(settings.resolved_store_path)
+    app.state.ai_client = None
+    # Lock survives for as long as a request holds a reference; idle users do not
+    # accumulate locks. One worker serializes interview turns for each user.
+    app.state.user_locks = WeakValueDictionary()
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+        allow_credentials=False,
+    )
+
+    def user_lock(user_id: str) -> asyncio.Lock:
+        lock = app.state.user_locks.get(user_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            app.state.user_locks[user_id] = lock
+        return lock
+
+    def ai_options() -> dict:
+        return {"settings": settings, "client": app.state.ai_client}
+
+    def error(status: int, code: str, message: str) -> JSONResponse:
+        return JSONResponse(
+            status_code=status, content={"detail": {"code": code, "message": message}}
+        )
+
+    @app.exception_handler(AIUnavailable)
+    async def unavailable(_request: Request, exc: AIUnavailable):
+        return error(503, "ai_not_configured", str(exc))
+
+    @app.exception_handler(AIOutputError)
+    async def invalid_output(_request: Request, exc: AIOutputError):
+        return error(502, "invalid_ai_output", str(exc))
+
+    @app.exception_handler(anthropic.APIError)
+    async def provider_error(_request: Request, exc: anthropic.APIError):
+        if isinstance(exc, anthropic.RateLimitError):
+            return error(
+                503, "ai_rate_limited", "AI provider is busy. Please retry later."
+            )
+        if isinstance(exc, (anthropic.APITimeoutError, anthropic.APIConnectionError)):
+            return error(
+                503, "ai_unavailable", "AI provider could not be reached. Please retry."
+            )
+        if isinstance(exc, anthropic.AuthenticationError):
+            return error(
+                503, "ai_configuration_error", "Check the server's Anthropic API key."
+            )
+        return error(
+            502,
+            "ai_provider_error",
+            "AI provider rejected the request. Check server model/access configuration.",
+        )
+
+    @app.exception_handler(StorageError)
+    async def storage_error(_request: Request, _exc: StorageError):
+        return error(
+            503,
+            "storage_unavailable",
+            "Local data could not be read or saved. Check the store file and permissions.",
+        )
+
+    @app.get("/health", tags=["System"])
+    @app.get("/api/health", tags=["System"], include_in_schema=False)
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.post("/api/interview", response_model=ChatResponse, tags=["Interview"])
+    async def interview(body: ChatRequest) -> ChatResponse:
+        async with user_lock(body.user_id):
+            user = await asyncio.to_thread(app.state.store.get_user, body.user_id)
+            history = [*user["history"], {"role": "user", "content": body.message}]
+            reply, profile = await agents.run_interview_step(
+                history, MasterProfile.model_validate(user["profile"]), **ai_options()
+            )
+            history.append({"role": "assistant", "content": reply})
+            await asyncio.to_thread(
+                app.state.store.update_interview, body.user_id, history, profile
+            )
+        return ChatResponse(agent_reply=reply, profile=profile)
+
+    @app.post("/api/tailor-job", response_model=TailoredCV, tags=["Jobs"])
+    async def tailor_job(body: JobInput):
+        async with user_lock(body.user_id):
+            user = await asyncio.to_thread(app.state.store.get_user, body.user_id)
+            profile = MasterProfile.model_validate(user["profile"])
+            if not (
+                profile.target_roles
+                and profile.skills
+                and any(
+                    item.role.strip() and any(h.strip() for h in item.highlights)
+                    for item in profile.experience
+                )
+            ):
+                return error(
+                    409,
+                    "profile_incomplete",
+                    "Complete target roles, skills and one experience/project first.",
+                )
+            cv = await agents.tailor_cv_for_job(profile, body, **ai_options())
+            await asyncio.to_thread(
+                app.state.store.save_application,
+                body.user_id,
+                body.job_id,
+                body,
+                cv,
+                "ready",
+            )
+        return cv
+
+    @app.post(
+        "/api/answer-questions",
+        response_model=FormAnswersResponse,
+        tags=["Applications"],
+    )
+    async def answer_questions(body: FormQuestionsRequest) -> FormAnswersResponse:
+        user = await asyncio.to_thread(app.state.store.get_user, body.user_id)
+        answers = await agents.answer_application_questions(
+            MasterProfile.model_validate(user["profile"]),
+            body.questions,
+            **ai_options(),
+        )
+        return FormAnswersResponse(answers=answers)
+
+    @app.get(
+        "/api/dashboard/{user_id}", response_model=DashboardResponse, tags=["Dashboard"]
+    )
+    async def dashboard(user_id: str):
+        if not user_id.strip() or len(user_id) > 128:
+            return error(
+                422, "invalid_user_id", "user_id must contain 1–128 characters."
+            )
+        user = await asyncio.to_thread(app.state.store.get_user, user_id)
+        return DashboardResponse(
+            profile=user["profile"], applications=user["applications"]
+        )
+
+    return app
+
+
+app = create_app()

@@ -1,5 +1,7 @@
 # PoliHack AI Career Copilot — Multi-Agent Project Blueprint
 
+> **Backend MVP override (2026-12-05):** The current user request supersedes the older backend stack, contracts and agent ownership plan below. The implemented backend uses FastAPI/Pydantic v2, official Anthropic `AsyncAnthropic` (`claude-haiku-5-5` by default), forced tool outputs, and atomic JSON storage rather than SQLAlchemy/Gemini/JWT. Current public schemas live in `backend/app/schemas/{cv,job,tailor}.py`; orchestration in `app/agents.py`, storage in `app/storage.py`, SDK integration in `app/services/llm_client.py`, and configuration in `app/core/config.py`. `backend/main.py` is a compatibility entry point. The five current routes are `/health`, `/api/interview`, `/api/tailor-job`, `/api/answer-questions`, `/api/dashboard/{user_id}`. Refer to `backend/README.md` and Swagger for the active API. PDF/scraping, auth, CV upload, job discovery and the frontend remain unimplemented placeholders for follow-up work. Sections below describe the earlier, broader product plan and are not the current implementation contract.
+
 > **Purpose of this document:** Single Source of Truth for a team of AI coding agents (and human teammates) building the **AI CV & Job-Matching Copilot** from the scaffolded empty repository. Every agent MUST read this entire specification before writing code, respect the **Canonical Data Contracts**, and only modify files inside its assigned **Ownership Boundary**.
 
 ---

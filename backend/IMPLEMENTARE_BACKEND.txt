@@ -1,0 +1,139 @@
+RAPORT DE IMPLEMENTARE — AI JOB HUNTER
+Data: 5 decembrie 2026
+Branch: laza_backend
+Repository: https://github.com/CristiPopa05/polihack_cv
+
+1. SCOPUL IMPLEMENTĂRII
+
+Backend MVP pentru construirea unui profil prin interviu AI, personalizarea
+CV-ului pentru un job și pregătirea răspunsurilor la întrebări de aplicare.
+S-a păstrat structura backend/app existentă. Fișierele inițiale erau goale.
+Promptul ulterior al utilizatorului înlocuiește stack-ul și contractele backend
+din blueprint-ul inițial; această diferență este documentată și în blueprint.
+
+2. CE ESTE IMPLEMENTAT
+
+- FastAPI, Pydantic v2, Uvicorn și SDK-ul oficial AsyncAnthropic.
+- Model implicit claude-haiku-5-5, configurabil prin ANTHROPIC_MODEL.
+- Configurare prin backend/.env, independentă de directorul de pornire.
+- Scheme publice pentru MasterProfile, Experience, ChatRequest/ChatResponse,
+  JobInput, TailoredCV, întrebări/răspunsuri și dashboard.
+- Interviu AI în limba utilizatorului, cu o întrebare țintită pe tură.
+- Actualizarea profilului păstrează datele existente și adaugă informațiile noi.
+- Proiectele universitare pot fi înregistrate ca experiență fără companie.
+- Completitudinea profilului este calculată pe server: roluri dorite, skill-uri
+  și cel puțin o experiență/un proiect cu rol și highlights.
+- Personalizarea CV-ului și evaluarea potrivirii pe o scală 0–100.
+- Răspunsuri scurte la întrebări de aplicare, selectate din datele profilului.
+- JSON validat prin scheme Pydantic și tool_choice forțat pentru toți agenții.
+- Profilul Master este trimis în system cu cache_control ephemeral la tailoring.
+- Client Anthropic reutilizat pe durata serverului, cu timeout și retry limitat.
+
+3. PROTECȚIA ÎMPOTRIVA DATELOR INVENTATE
+
+Pentru CV, AI-ul selectează indici către roluri, skill-uri, experiențe și
+realizări din profil. Serverul verifică referințele și construiește rezultatul
+folosind exact acele informații. Acest MVP personalizează prin selecție și
+ordonare, fără reformularea liberă a realizărilor. Rezumatul este construit
+din informațiile selectate. Scorul și explicația rămân estimări AI.
+
+Pentru formulare, AI-ul selectează chei către fapte existente în profil.
+Dacă informația lipsește, răspunsul indică explicit că nu este specificată.
+Nu sunt ghicite disponibilitatea, salariul sau dreptul de muncă.
+Extracția din conversație necesită în continuare verificarea utilizatorului.
+
+4. ENDPOINT-URI
+
+GET  /health                      — starea serverului
+POST /api/interview               — conversație și actualizare profil
+POST /api/tailor-job              — CV personalizat și salvare aplicație ready
+POST /api/answer-questions        — răspunsuri pentru formulare
+GET  /api/dashboard/{user_id}      — profil și aplicații salvate
+
+Swagger UI: /docs
+Schema OpenAPI: /openapi.json
+Alias suplimentar pentru health: /api/health
+user_id implicit pentru POST: demo_user
+CORS permite toate originile, metodele și headerele; credentials este dezactivat.
+Erorile de configurare, furnizor, storage și output AI au răspunsuri JSON clare.
+Datele de intrare sunt validate; profilul insuficient pentru tailoring produce 409.
+
+5. STOCARE
+
+Datele sunt salvate UTF-8 în backend/data/store.json, cu:
+- history, profile și applications pentru fiecare utilizator;
+- blocare de fișier pentru acces concurent;
+- scriere într-un fișier temporar, fsync și înlocuire atomică;
+- operații de fișier executate în afara event loop-ului;
+- eroare explicită pentru JSON corupt, fără resetare sau suprascriere automată.
+
+Turele de interviu sunt serializate pentru fiecare utilizator în același worker.
+Pentru acest MVP se folosește un singur worker Uvicorn.
+
+6. FIȘIERE PRINCIPALE
+
+app/main.py                  — aplicație FastAPI și endpoint-uri
+app/agents.py                — cei trei agenți și validarea referințelor
+app/storage.py               — stocarea JSON și funcțiile helper
+app/core/config.py           — încărcarea configurației
+app/services/llm_client.py   — integrarea oficială Anthropic
+app/schemas/                 — contractele publice JSON
+main.py                      — entry point alternativ: uvicorn main:app
+requirements.txt             — dependențe de runtime
+requirements-dev.txt         — dependențe pentru teste și lint
+pytest.ini                   — configurarea testelor
+ruff.toml                    — configurarea lint-ului, identică în orice checkout
+.env.example                 — exemplu fără cheie secretă
+README.md                    — pornire, exemple de cereri și integrare
+tests/test_backend.py         — teste automate
+
+7. VERIFICĂRI
+
+- 27 de teste automate, cu mock Anthropic și storage temporar.
+- Teste pentru CORS, Swagger, validarea inputului, lipsa cheii API, păstrarea
+  profilului, izolarea utilizatorilor și fluxul interviu → CV → răspunsuri.
+- Teste pentru referințe AI invalide, răspunsuri trunchiate, erori de furnizor,
+  fișiere corupte, eșec la scriere și acces concurent.
+- Ruff: verificare statică și formatare.
+- Compileall: verificarea sintaxei și importurilor.
+- Verificarea compatibilității dependențelor instalate.
+- Pornire efectivă Uvicorn verificată pentru ambele entry point-uri.
+- Apeluri Anthropic reale verificate pentru toți cei trei agenți.
+- Serverul deja pornit pe portul 8000 a fost reîncărcat pentru a citi cheia API.
+  Fluxul complet a trecut prin HTTP: interviu, tailoring, răspunsuri și verificarea
+  persistenței în dashboard. Utilizatorul temporar de test a fost apoi eliminat.
+
+Comenzile se rulează din backend/:
+  python -m pytest -q
+  ruff check app main.py tests
+  python -m compileall -q app main.py
+
+8. PORNIRE ȘI CONFIGURARE
+
+Din backend/:
+  python3 -m venv .venv
+  source .venv/bin/activate
+  pip install -r requirements.txt
+  cp .env.example .env
+  # Completează ANTHROPIC_API_KEY în .env
+  uvicorn app.main:app --reload
+
+Server: http://127.0.0.1:8000
+Swagger: http://127.0.0.1:8000/docs
+Cheia este configurată numai local. .env, mediul virtual, cache-urile și datele
+locale sunt excluse din Git. Schimbările din .env necesită repornirea/reîncărcarea
+aplicației, deoarece configurația și clientul sunt inițializate la pornire.
+
+9. LIMITE ȘI PREDARE CĂTRE COLEGI
+
+Frontend-ul, autentificarea, upload-ul CV-urilor, descoperirea joburilor,
+generarea PDF și trimiterea efectivă a aplicărilor nu sunt implementate aici.
+Statusul ready înseamnă pregătit, nu aplicat.
+user_id este un identificator de demo, fără autentificare sau control de acces.
+Istoricul interviului este trimis integral; nu există încă o compactare.
+
+Fișierele rezervate pentru PDF și scraping au rămas disponibile:
+app/services/pdf_generator.py, app/services/job_search.py și app/api/jobs.py.
+Colegii pot importa MasterProfile, JobInput și TailoredCV din app.schemas,
+și JsonStore/get_user/update_interview/save_application din app.storage.
+Routerele viitoare se înregistrează în app/main.py.
