@@ -4,6 +4,15 @@
     "Experience": {
       "additionalProperties": false,
       "properties": {
+        "kind": {
+          "default": "work",
+          "enum": [
+            "work",
+            "project"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
         "role": {
           "default": "",
           "title": "Role",

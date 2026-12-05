@@ -89,7 +89,7 @@ tests/test_backend.py         — teste automate
 
 7. VERIFICĂRI
 
-- 59 de teste automate, cu mock Anthropic și storage temporar (27 inițiale + 32 pentru import și contracte).
+- 60 de teste backend, cu mock Anthropic și storage temporar, inclusiv păstrarea câmpurilor folosite de frontend.
 - Teste pentru CORS, Swagger, validarea inputului, lipsa cheii API, păstrarea
   profilului, izolarea utilizatorilor și fluxul interviu → CV → răspunsuri.
 - Teste pentru referințe AI invalide, răspunsuri trunchiate, erori de furnizor,
@@ -126,7 +126,7 @@ aplicației, deoarece configurația și clientul sunt inițializate la pornire.
 
 9. LIMITE ȘI PREDARE CĂTRE COLEGI
 
-Frontend-ul, autentificarea, descoperirea joburilor,
+Autentificarea reală, descoperirea joburilor,
 generarea PDF și trimiterea efectivă a aplicărilor nu sunt implementate aici.
 Statusul ready înseamnă pregătit, nu aplicat.
 user_id este un identificator de demo, fără autentificare sau control de acces.
@@ -172,3 +172,28 @@ Routerele viitoare se înregistrează în app/main.py.
 - Verificare HTTP cu Anthropic real: import text → tailoring, păstrarea profilului
   Master, salvare manuală JSON, upload DOCX și păstrarea aplicațiilor după replace.
   Utilizatorul temporar folosit pentru verificare a fost eliminat.
+
+11. INTEGRARE CU FRONTEND-UL DE PE MAIN
+
+- Merge al commit-ului frontend 38e2bfe din main în laza_backend, fără conflicte Git.
+- Păstrate interfața mobilă, componentele, navigarea și builderul colegului.
+- Înlocuite răspunsurile mock pentru upload, salvare, interviu, tailoring,
+  dashboard și întrebări formular cu API-ul FastAPI real.
+- Adaptor camelCase ↔ snake_case în frontend/src/services/contracts.js.
+- Păstrate proiectele, linkurile, educația și rezumatul la salvare/reîncărcare.
+  MasterProfile are summary/links opționale; Experience.kind este work/project.
+- Proxy Vite /api → 127.0.0.1:8000; cheia API rămâne numai în backend/.env.
+- Sesiuni locale persistente, prezentate ca demo, fără autentificare sau JWT fictiv.
+- Catalog demonstrativ etichetat și introducere manuală de anunțuri reale.
+- CV-uri și scoruri bazate pe răspunsul real, fără realizări fabricate din mocks,
+  fără garanții de creștere a scorului sau trecere de filtre ATS.
+- Export JSON; PDF-ul și trimiterea automată rămân pentru modulele următoare.
+  Aplicațiile sunt Pregătit, nu Trimis.
+- Eliminată regenerarea automată repetată în caz de eroare; prevenite cererile
+  duplicate și păstrate rezultatele parțiale ale batch-urilor.
+- Build de producție frontend valid; 60 teste backend, 7 teste Node pentru
+  frontend și 10 teste browser (375 px + desktop), toate trecute.
+- Verificare reală prin browser mobil: import AI, anunț introdus, tailoring AI,
+  export JSON, răspunsuri AI și reload, fără erori JavaScript sau overflow orizontal.
+  Profilul de verificare a fost eliminat.
+- Ghid de pornire și limite curente: frontend/README.md.

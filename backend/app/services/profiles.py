@@ -29,12 +29,21 @@ def merge_profile(current: MasterProfile, extracted: MasterProfile) -> MasterPro
         "full_name",
         "email",
         "phone",
+        "summary",
         "location_preference",
         "salary_expectation",
     ):
         value = getattr(extracted, key).strip()
         if value:
             merged[key] = value
+    merged["links"] = {
+        **current.links,
+        **{
+            key: value.strip()
+            for key, value in extracted.links.items()
+            if value.strip()
+        },
+    }
     for key in ("target_roles", "skills", "education"):
         merged[key] = list(
             dict.fromkeys(
@@ -46,12 +55,18 @@ def merge_profile(current: MasterProfile, extracted: MasterProfile) -> MasterPro
         )
     experiences = [item.model_copy(deep=True) for item in current.experience]
     for new in extracted.experience:
-        identity = (new.role.casefold(), new.company.casefold(), new.period.casefold())
+        identity = (
+            new.kind,
+            new.role.casefold(),
+            new.company.casefold(),
+            new.period.casefold(),
+        )
         old = next(
             (
                 item
                 for item in experiences
                 if (
+                    item.kind,
                     item.role.casefold(),
                     item.company.casefold(),
                     item.period.casefold(),

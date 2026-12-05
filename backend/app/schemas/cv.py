@@ -1,6 +1,6 @@
 """Public JSON contracts for the interview and master profile."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -15,6 +15,7 @@ class Schema(BaseModel):
 
 
 class Experience(Schema):
+    kind: Literal["work", "project"] = "work"
     role: str = ""
     company: str = ""
     period: str = ""
@@ -25,6 +26,8 @@ class MasterProfile(Schema):
     full_name: str = ""
     email: str = ""
     phone: str = ""
+    summary: str = ""
+    links: dict[str, str] = Field(default_factory=dict)
     target_roles: list[str] = Field(default_factory=list)
     location_preference: str = ""
     salary_expectation: str = ""

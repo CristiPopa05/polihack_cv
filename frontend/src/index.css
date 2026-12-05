@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+:root {
+  /* 60% Warm Neutral Canvas & Surfaces (Zero pure #FFFFFF or #000000) */
+  --bg-canvas: #F5F2EB;
+  --bg-surface: #FAF8F4;
+  --bg-muted: #ECE7DC;
+  --border-subtle: #E4DFD3;
+  --text-primary: #1F2421;
+  --text-secondary: #5C6660;
+
+  /* 30% Primary (Warm Teal / Sage) */
+  --primary: #2A7B6F;
+  --primary-dark: #1E5C53;
+  --primary-soft: #E5F1EE;
+
+  /* 10% Purposeful Accents */
+  --accent-cta: #E87A3E;
+  --accent-cta-dark: #C45D25;
+  --accent-cta-soft: #FDEFE6;
+
+  --accent-amber: #E5A93B;
+  --accent-amber-dark: #BE8824;
+  --accent-amber-soft: #FCF4E3;
+
+  --accent-coral: #DF5E56;
+  --accent-coral-dark: #B7433C;
+  --accent-coral-soft: #FBECEB;
+
+  --accent-blue: #4A90B8;
+  --accent-blue-dark: #367093;
+  --accent-blue-soft: #EBF3F8;
+
+  --accent-lavender: #8B78C9;
+  --accent-lavender-dark: #6C5AA6;
+  --accent-lavender-soft: #F1EEF9;
+
+  /* shadcn semantic variable mappings */
+  --background: var(--bg-canvas);
+  --foreground: var(--text-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--text-primary);
+  --primary-foreground: var(--bg-surface);
+  --secondary: var(--bg-muted);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-muted);
+  --muted-foreground: var(--text-secondary);
+  --accent: var(--primary-soft);
+  --accent-foreground: var(--primary-dark);
+  --destructive: var(--accent-coral);
+  --destructive-foreground: var(--bg-surface);
+  --border: var(--border-subtle);
+  --input: var(--border-subtle);
+  --ring: var(--primary);
+  --radius: 1rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-warm-muted: var(--bg-muted);
+  --color-warm-border: var(--border-subtle);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-secondary);
+
+  --color-brand: var(--primary);
+  --color-brand-dark: var(--primary-dark);
+  --color-brand-soft: var(--primary-soft);
+
+  --color-cta: var(--accent-cta);
+  --color-cta-dark: var(--accent-cta-dark);
+  --color-cta-soft: var(--accent-cta-soft);
+
+  --color-amber-warm: var(--accent-amber);
+  --color-amber-warm-dark: var(--accent-amber-dark);
+  --color-amber-warm-soft: var(--accent-amber-soft);
+
+  --color-coral: var(--accent-coral);
+  --color-coral-dark: var(--accent-coral-dark);
+  --color-coral-soft: var(--accent-coral-soft);
+
+  --color-sky-info: var(--accent-blue);
+  --color-sky-info-dark: var(--accent-blue-dark);
+  --color-sky-info-soft: var(--accent-blue-soft);
+
+  --color-lavender: var(--accent-lavender);
+  --color-lavender-dark: var(--accent-lavender-dark);
+  --color-lavender-soft: var(--accent-lavender-soft);
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border-subtle);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    background-color: #EAE5D9;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: #EAE5D9;
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+  }
+
+  input, textarea, select {
+    font-size: 16px;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}

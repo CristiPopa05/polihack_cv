@@ -441,3 +441,42 @@ def test_exported_json_schemas_and_openapi_are_current(api):
         json.loads((folder / "contracts/openapi.json").read_text())
         == api[0].get("/openapi.json").json()
     )
+
+
+def test_frontend_summary_links_and_project_kind_survive_interview_merge(api):
+    client, app = api
+    profile = candidate().model_dump()
+    profile.update(
+        summary="Profil confirmat de utilizator.",
+        links={"github": "https://github.com/example"},
+        target_roles=["Backend Developer"],
+    )
+    profile["experience"][0]["kind"] = "project"
+    saved = client.put("/api/cv/profile", json={"profile": profile})
+    assert saved.status_code == 200
+    app.state.ai_client = SimpleNamespace(
+        messages=SimpleNamespace(
+            create=AsyncMock(
+                return_value=SimpleNamespace(
+                    stop_reason="tool_use",
+                    content=[
+                        SimpleNamespace(
+                            type="tool_use",
+                            name="submit_chatresponse",
+                            input={
+                                "agent_reply": "Ce locație preferi?",
+                                "profile": {"skills": ["SQL"]},
+                            },
+                        )
+                    ],
+                )
+            )
+        )
+    )
+    result = client.post("/api/interview", json={"message": "Știu SQL"})
+    assert result.status_code == 200
+    updated = result.json()["profile"]
+    assert updated["summary"] == profile["summary"]
+    assert updated["links"] == profile["links"]
+    assert updated["experience"][0]["kind"] == "project"
+    assert set(updated["skills"]) == {"Python", "FastAPI", "SQL"}

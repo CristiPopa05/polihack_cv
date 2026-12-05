@@ -1,6 +1,6 @@
 # PoliHack AI Career Copilot — Multi-Agent Project Blueprint
 
-> **Backend MVP override (2026-12-05):** The current user request supersedes the older backend stack, contracts and agent ownership plan below. The implemented backend uses FastAPI/Pydantic v2, official Anthropic `AsyncAnthropic` (`claude-haiku-5-5` by default), forced tool outputs, and atomic JSON storage rather than SQLAlchemy/Gemini/JWT. Current public schemas live in `backend/app/schemas/{cv,job,tailor}.py`; orchestration in `app/agents.py`, storage in `app/storage.py`, SDK integration in `app/services/llm_client.py`, and configuration in `app/core/config.py`. `backend/main.py` is a compatibility entry point. The current routes are `/health`, `/api/interview`, `/api/tailor-job`, `/api/answer-questions`, `/api/dashboard/{user_id}`, `POST /api/cv/import` (CV text), `POST /api/cv/upload` (PDF/DOCX/TXT) and `PUT /api/cv/profile` (structured JSON). Existing CVs are imported into the same master profile used for per-job tailoring. Public JSON Schemas/OpenAPI and examples are exported in `backend/contracts/` and `backend/examples/`. Refer to `backend/README.md` and Swagger for the active API. PDF generation/scraping, auth, job discovery and the frontend remain unimplemented placeholders for follow-up work. CV parsing/upload is now implemented. Sections below describe the earlier, broader product plan and are not the current implementation contract.
+> **Backend MVP override (2026-12-05):** The current user request supersedes the older backend stack, contracts and agent ownership plan below. The implemented backend uses FastAPI/Pydantic v2, official Anthropic `AsyncAnthropic` (`claude-haiku-5-5` by default), forced tool outputs, and atomic JSON storage rather than SQLAlchemy/Gemini/JWT. Current public schemas live in `backend/app/schemas/{cv,job,tailor}.py`; orchestration in `app/agents.py`, storage in `app/storage.py`, SDK integration in `app/services/llm_client.py`, and configuration in `app/core/config.py`. `backend/main.py` is a compatibility entry point. The current routes are `/health`, `/api/interview`, `/api/tailor-job`, `/api/answer-questions`, `/api/dashboard/{user_id}`, `POST /api/cv/import` (CV text), `POST /api/cv/upload` (PDF/DOCX/TXT) and `PUT /api/cv/profile` (structured JSON). Existing CVs are imported into the same master profile used for per-job tailoring. Public JSON Schemas/OpenAPI and examples are exported in `backend/contracts/` and `backend/examples/`. Refer to `backend/README.md` and Swagger for the active API. The React/Vite frontend from commit `38e2bfe` on `main` is integrated with this backend on `laza_backend`. See `frontend/README.md` for current adapters, setup and tests. Optional profile `summary`/`links` and experience `kind` preserve UI data. Real authentication, live job discovery, PDF generation and external application submission remain future modules; local demo sessions/catalogue are explicitly labeled. CV parsing/upload, AI interview, manual editing, tailoring and application answers use the real API. Sections below describe the earlier, broader product plan and are not the current implementation contract.
 
 > **Purpose of this document:** Single Source of Truth for a team of AI coding agents (and human teammates) building the **AI CV & Job-Matching Copilot** from the scaffolded empty repository. Every agent MUST read this entire specification before writing code, respect the **Canonical Data Contracts**, and only modify files inside its assigned **Ownership Boundary**.
 
@@ -483,3 +483,133 @@ Copy-paste the corresponding prompt when launching each agent:
   - Cover Letter / Recruiter outreach message generator per selected job
   - Application tracker status (`Saved`, `Applied`, `Interview`)
   - Streaming SSE responses for AI chat and batch tailoring progress
+
+---
+
+## 12. Project Direction Addendum — JobPilot AI Alignment (Non-Destructive Extensions)
+
+> **Note:** This section extends Sections 1–11 to align the blueprint with the **JobPilot AI** product pitch (README) and the **Mobile-First Frontend Design System & Team Stack** without removing any existing specifications above.
+
+### 12.1 Product Identity & Extended Core Flow (Step 5: Auto-Apply)
+
+- **Product Name (Provisional):** **JobPilot AI** — AI career agent that handles CV creation/extraction, job discovery & match scoring, human-like ATS CV tailoring, and **automated job application (Auto-Apply)**.
+- **Onboarding & Auth Additions:**
+  - Keep fast 2-click Email + Password onboarding; optionally support **Google / LinkedIn OAuth** as quick-login providers.
+  - Clear binary entry prompt: *"Ai deja un CV?"* -> **Da (Upload PDF/DOCX)** | **Nu (Hai să-l facem împreună în 3 minute)** via guided interactive questions covering experience, projects, education, **technical skills + soft skills**, and measurable results.
+- **Step 5 — Automated Application & Status Tracking (`/applications` / Quick Preview -> Launch):**
+  1. **Quick Preview**: After selecting jobs (click/swipe/multi-select) and generating per-job tailored CVs, the user can quickly preview each tailored CV and the generated short cover email (*mesaj de intenție*).
+  2. **Auto-Apply Launch CTA**: Prominent action button — **"Aplică automat la joburile selectate"** (*"Auto-Apply to Selected Jobs"*).
+  3. **Automated Email Dispatch**: Backend sends the tailored cover email with the generated ATS-friendly **PDF CV attached** via email provider (**Resend / Nodemailer / SMTP / Gmail API**). For live hackathon demos, support an optional `test_recipient_email` override so applications can be sent live to a jury email address.
+  4. **Application Status Dashboard**: Track every application with clear visual status badges:
+     - `pending` (*În așteptare*)
+     - `sent` (*Trimis*)
+     - `interview` (*Interviu*)
+     - `rejected` (*Respins* — optional)
+
+### 12.2 Human-like CV & Cover Email Naturalization Rules (Extension to Section 2)
+
+5. **Natural, Authentic Tone & Anti-AI-Cliché Policy**
+   - Tailored CVs and cover emails MUST sound natural, concise, and genuinely human — **avoid** generic AI buzzwords and clichés (e.g., *"passionate rockstar"*, *"results-driven visionary"*, *"leveraging cutting-edge synergies"*, *"delve into"*, overly formal robotic openings).
+   - Preserve both **hard/technical skills** and relevant **soft skills** backed by concrete context from the user's Master CV.
+   - Maintain strict **ATS-friendly structure** alongside natural phrasing so resumes pass automated screening filters cleanly.
+
+### 12.3 Extended Data Contracts (Soft Skills & Auto-Apply)
+
+#### Master CV Optional Extension (`skills.soft_skills`)
+Add optional `soft_skills: string[]` inside `MasterCV.skills` (backward-compatible with Section 5.2):
+```json
+"skills": {
+  "languages": ["Python", "JavaScript", "SQL"],
+  "frameworks": ["React", "FastAPI", "Tailwind CSS"],
+  "databases": ["PostgreSQL", "SQLite"],
+  "tools_cloud": ["Cloudflare Workers", "Docker", "Git"],
+  "soft_skills": ["Team collaboration", "Technical communication", "Problem solving"]
+}
+```
+
+#### Auto-Apply & Application Tracking Schemas
+```json
+// CoverEmailDraftRequest
+{
+  "tailored_cv_id": 10,
+  "tone": "natural"
+}
+
+// CoverEmailDraftResponse
+{
+  "tailored_cv_id": 10,
+  "job_id": "job_abc123",
+  "recipient_email": "jobs@cloudscale.ro",
+  "subject": "Application for Junior Backend Engineer — Alex Popescu",
+  "body": "Hi CloudScale team,\n\nI saw your opening for a Junior Backend Engineer..."
+}
+
+// AutoApplyRequest (single or batch)
+{
+  "applications": [
+    {
+      "tailored_cv_id": 10,
+      "job_id": "job_abc123",
+      "recipient_email": "jury-demo@example.com",
+      "subject": "Application for Junior Backend Engineer — Alex Popescu",
+      "body": "Hi CloudScale team,..."
+    }
+  ]
+}
+
+// ApplicationRecord
+{
+  "id": 101,
+  "user_id": 1,
+  "job_id": "job_abc123",
+  "tailored_cv_id": 10,
+  "job_title": "Junior Backend Engineer (Python / FastAPI)",
+  "company": "CloudScale SRL",
+  "recipient_email": "jury-demo@example.com",
+  "subject": "Application for Junior Backend Engineer — Alex Popescu",
+  "body": "Hi CloudScale team,...",
+  "channel": "email",
+  "status": "sent",
+  "sent_at": "2026-12-05T19:45:00Z",
+  "created_at": "2026-12-05T19:44:30Z"
+}
+
+// ApplicationStatusUpdateRequest
+{
+  "status": "interview"
+}
+```
+
+### 12.4 Extended REST API Endpoints (Auto-Apply & Applications)
+
+| Group | Method & Path | Purpose |
+| :--- | :--- | :--- |
+| **Applications** | `POST /api/applications/draft` | Generate a natural cover email draft for a tailored CV + job |
+| **Applications** | `POST /api/applications/apply` | Send real email(s) with tailored PDF CV attached (Resend / SMTP / Gmail API) and create `ApplicationRecord`s |
+| **Applications** | `GET /api/applications` | List user's job applications and statuses (`pending`, `sent`, `interview`) |
+| **Applications** | `PATCH /api/applications/{application_id}` | Update application status in tracker |
+
+### 12.5 Updated Hackathon MVP Scope (Extension to Section 11)
+
+To deliver a complete **JobPilot AI** live demo in 24–48 hours, the core MVP includes:
+1. Full **CV Builder** via guided questions + **Upload PDF/DOCX**.
+2. Live feed of **5–10 real jobs** (via API + fallback) with live **Match Score (%)** and key match reasons.
+3. Generation of a **personalized, natural, ATS-friendly PDF CV** for a selected job (with Quick Preview).
+4. **Live Auto-Apply email dispatch** with the tailored PDF CV attached (sent to a jury test email address during the demo) + status reflected in the dashboard (`Trimis` / `În așteptare` / `Interviu`).
+
+### 12.6 Team Frontend & Infrastructure Addendum (Mobile-First PWA + Cloudflare)
+
+When working on the **Mobile-First Frontend role** alongside teammates' Cloudflare backend:
+- **Frontend Stack (Team Standard):** Strict **JavaScript (`.js`, `.jsx`)** (no TypeScript), **React + Vite** (mobile-first PWA), **Tailwind CSS**, **shadcn/ui** (`tsx: false` in `components.json`), **`lucide-react`**, optional **Framer Motion** for subtle Duolingo-like micro-transitions.
+- **API Integration:** Plain `fetch` isolated in `frontend/src/services/api.js` pointing to `import.meta.env.VITE_API_URL` (supporting the team's **Cloudflare Workers + manual SQL** backend or FastAPI backend interchangeably; no Supabase/Firebase client SDKs in frontend).
+- **UI/UX Direction (Anti-Generic AI):**
+  - Inspiration: Duolingo, Playtomic, Glovo, Wolt, Geotrivia.
+  - Real **mobile-first** (`360px–430px`, `max-w-md mx-auto` shell on desktop, `44px–48px` minimum tap targets, thumb-zone bottom bar / fixed CTA, one clear primary action per screen).
+  - **60-30-10 Warm Color System (Strictly NO pure `#FFFFFF` or `#000000`):**
+    - **60% Neutrals:** Canvas `#F6F3EC`, Surfaces/Cards `#FAF8F3`, Inputs `#EAE5D9`, Borders `#DDD6C7`, Primary Text `#262522`, Secondary Text `#66625A`.
+    - **30% Primary (pick ONE product-wide — Selected: Option B):** Option A Teal `#1F8A8C` (3D border `#166668`) | **Option B Soft Indigo `#4F63B8` (3D border `#39498E`) [SELECTED]** | Option C Sage Green `#4E8C6F` (3D border `#376951`).
+    - **10% Accents:** Warm Orange CTA `#F07B3F` (`#C65D28`), Amber high-match `#E9A93B` (`#BE8320`), Coral alerts `#E56B6F` (`#BD4D51`), Sky Blue info/in-progress `#5B9BD5` (`#3E78AD`), Lavender AI/CV tailoring `#8E7CC3` (`#6D5BA1`).
+  - **Tactile Components & Typography:** 3D pressable buttons (`rounded-2xl min-h-[48px] border-b-4 active:border-b-0 active:translate-y-1 transition-all`), `rounded-3xl` job cards with match badge & selection state, step-by-step chip-based CV builder with top progress bar; **Plus Jakarta Sans / Nunito** headings + **Inter / DM Sans** body (`15px–16px` min on mobile to prevent iOS Safari auto-zoom).
+- **Testing & Deployment:** Local mobile preview via `vite-plugin-qrcode` (`npm run dev -- --host`), 4G external testing via `cloudflared tunnel --url http://localhost:5173`, production deploy on **Cloudflare Pages** (`npm run build`, output `dist`, env `VITE_API_URL`).
+- **Workspace Agent Rules & Skills:** Maintained in `.agents/rules/frontend-mobile-first.md` and `.agents/skills/jobpilot-frontend/SKILL.md`.
+

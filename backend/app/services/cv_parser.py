@@ -137,6 +137,8 @@ async def parse_cv_text(
                     "Extract ONLY explicitly stated facts. Keep role, company and period as written, "
                     "and preserve factual highlights, technologies and numbers without embellishment. "
                     "Projects, freelance work and academic work belong in experience; leave unknown "
+                    "company/period empty. Set kind=project for personal/academic projects and kind=work for employment. "
+                    "Preserve explicitly written summary and profile links when present. Leave unknown "
                     "company/period empty. Preserve education as factual strings. Do not infer skills, "
                     "salary, location preferences or desired roles from past employers, residence or "
                     "past job titles. Populate target_roles only for explicitly stated desired roles. "

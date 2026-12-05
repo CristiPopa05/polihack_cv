@@ -185,7 +185,12 @@ and scraping/submission: `app/services/pdf_generator.py`, `job_search.py`, and
 `app/api/jobs.py`. Import `MasterProfile`, `JobInput`, `TailoredCV` from
 `app.schemas`; use `JsonStore` or `get_user`, `update_interview`,
 `save_application` from `app.storage`. Register future routers in `app/main.py`.
-The frontend remains an empty scaffold and is outside this backend task.
+The React/Vite frontend from `main` is now integrated on `laza_backend`; see
+`frontend/README.md`. Run `npm ci` and `npm run dev` from `frontend/` alongside
+this server. Its default Vite proxy forwards `/api` requests to port 8000.
+`MasterProfile` also accepts optional `summary` and `links` fields, and
+`Experience.kind` distinguishes `work` (default) from `project`. Existing stored
+profiles and request payloads remain valid.
 
 ## Checks
 

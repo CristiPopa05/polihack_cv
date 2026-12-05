@@ -4,6 +4,15 @@
     "Experience": {
       "additionalProperties": false,
       "properties": {
+        "kind": {
+          "default": "work",
+          "enum": [
+            "work",
+            "project"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
         "role": {
           "default": "",
           "title": "Role",
@@ -47,6 +56,18 @@
           "default": "",
           "title": "Phone",
           "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "links": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Links",
+          "type": "object"
         },
         "target_roles": {
           "items": {

@@ -43,6 +43,7 @@ async def run_interview_step(
                     "Extract only details explicitly supplied by the user; do not infer companies, dates, skills, metrics, "
                     "education, salary or contact information. Return the updated profile preserving all existing data. "
                     "Projects and school work count as experience; leave unknown company/period empty. "
+                    "Set experience.kind to project for projects and work for employment/volunteering. "
                     "Ask exactly ONE short, focused question about a missing detail. Prioritize target role, skills, "
                     "and one experience/project, then concrete contributions/metrics (never demand invented metrics), "
                     "identity/contact, education, location and salary. If the CV has enough detail, summarize readiness "
@@ -122,6 +123,7 @@ async def tailor_cv_for_job(
     )
     experiences = [
         Experience(
+            kind=source.kind,
             role=source.role,
             company=source.company,
             period=source.period,
