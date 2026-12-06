@@ -31,6 +31,8 @@ export function ApplyPage() {
     user,
     applicationHistory,
     preparePersonalApplication,
+    sendApplication,
+    submitResults,
     markApplication,
   } = useApp();
   const [busy, setBusy] = useState("");
@@ -52,6 +54,16 @@ export function ApplyPage() {
     setBusy(id);
     try {
       await markApplication(id, status);
+    } catch {
+      /* Shared error. */
+    } finally {
+      setBusy("");
+    }
+  };
+  const autoSend = async (id, mode = "submit") => {
+    setBusy(id);
+    try {
+      await sendApplication(id, mode);
     } catch {
       /* Shared error. */
     } finally {
@@ -186,25 +198,64 @@ export function ApplyPage() {
                 Pregătește mesajul în stilul meu
               </Button3D>
             )}
+            {submitResults[item.jobId] ? (
+              <p
+                role="status"
+                className={
+                  submitResults[item.jobId].status === "submitted"
+                    ? "rounded-2xl bg-pink-soft p-3 text-sm font-semibold text-primary-ink"
+                    : "rounded-2xl border-2 border-pink bg-card p-3 text-sm font-semibold text-foreground"
+                }
+              >
+                {submitResults[item.jobId].message}
+              </p>
+            ) : null}
             {item.message && item.status === "ready" ? (
               <div className="flex flex-col gap-2 rounded-2xl border-2 border-pink p-3">
                 <p className="text-sm font-bold text-foreground">
-                  Totul e pregătit. Confirmă tu trimiterea:
+                  Totul e pregătit.
                 </p>
-                <Button3D fullWidth onClick={() => sendNow(item)}>
-                  <ArrowUpRight className="size-5" aria-hidden="true" />
+                {item.applyUrl && !/bestjobs/i.test(item.applyUrl) ? (
+                  <Button3D
+                    fullWidth
+                    disabled={Boolean(busy)}
+                    onClick={() => autoSend(item.jobId)}
+                  >
+                    {busy === item.jobId ? (
+                      <Loader2
+                        className="size-5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Send className="size-5" aria-hidden="true" />
+                    )}
+                    {busy === item.jobId
+                      ? "Agentul aplică pe site…"
+                      : `Trimite automat pe ${item.platform || "site"}`}
+                  </Button3D>
+                ) : null}
+                <Button3D
+                  fullWidth
+                  variant="secondary"
+                  onClick={() => sendNow(item)}
+                >
+                  <ArrowUpRight
+                    className="size-5 text-primary-ink"
+                    aria-hidden="true"
+                  />
                   {item.applyUrl
-                    ? "Copiază mesajul și deschide anunțul"
+                    ? "Aplic eu: copiază mesajul și deschide anunțul"
                     : "Copiază mesajul"}
                 </Button3D>
                 <Button3D
                   fullWidth
                   variant="secondary"
+                  size="sm"
                   disabled={Boolean(busy)}
                   onClick={() => mark(item.jobId, "applied")}
                 >
-                  <Send
-                    className="size-5 text-primary-ink"
+                  <Check
+                    className="size-4 text-primary-ink"
                     aria-hidden="true"
                   />
                   Am trimis candidatura

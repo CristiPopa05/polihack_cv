@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import {
   Briefcase,
   ChevronRight,
   FileText,
+  Link2,
   LogOut,
   Mail,
   Send,
@@ -41,7 +44,9 @@ export function AccountPage() {
     tailoredByJobId,
     applicationHistory,
     logoutUser,
+    connectPlatform,
   } = useApp();
+  const [connecting, setConnecting] = useState("");
   const navigate = useNavigate();
   const progress = getJourneyProgress({
     masterCV,
@@ -52,6 +57,20 @@ export function AccountPage() {
   const cvPercent = Math.round(Number(masterCV?.completeness) || 0);
   const roles = masterCV?.targetRole || masterCV?.targetRoles?.join(", ") || "";
   const name = user?.fullName || "";
+
+  const connect = async (platform, label) => {
+    setConnecting(platform);
+    try {
+      await connectPlatform(platform);
+      toast.success(`S-a deschis ${label} în Chrome`, {
+        description: "Loghează-te o dată; agentul va folosi sesiunea salvată.",
+      });
+    } catch {
+      /* Shared error. */
+    } finally {
+      setConnecting("");
+    }
+  };
 
   const logout = () => {
     logoutUser();
@@ -123,6 +142,40 @@ export function AccountPage() {
               label="Trimise / pregătite"
               to="/apply"
             />
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="account-sites"
+          className="flex flex-col gap-2"
+        >
+          <h2
+            id="account-sites"
+            className="text-xs font-bold uppercase tracking-wider text-primary"
+          >
+            Conturi pe site-uri de joburi
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Ca agentul să poată aplica singur, loghează-te o dată pe fiecare
+            site în fereastra Chrome care se deschide. Parola rămâne doar pe
+            site-ul respectiv.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              ["hipo", "Hipo"],
+              ["ejobs", "eJobs"],
+            ].map(([platform, label]) => (
+              <Button3D
+                key={platform}
+                variant="secondary"
+                size="sm"
+                disabled={Boolean(connecting)}
+                onClick={() => connect(platform, label)}
+              >
+                <Link2 className="size-4 text-primary-ink" aria-hidden="true" />
+                Conectează {label}
+              </Button3D>
+            ))}
           </div>
         </section>
 

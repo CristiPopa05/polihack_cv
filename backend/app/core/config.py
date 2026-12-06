@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = Field(default=60 * 24 * 7, gt=0)
     store_path: Path = Path("data/store.json")
     ai_timeout_seconds: float = Field(default=60, gt=0)
+    # Auto-apply runs a visible local Chrome with its own profile (logins persist).
+    auto_apply_enabled: bool = True
+    auto_apply_profile_dir: Path = Path("data/browser-profile")
+    auto_apply_browser_channel: str = "chrome"
+    auto_apply_headless: bool = False
 
     @property
     def resolved_store_path(self) -> Path:

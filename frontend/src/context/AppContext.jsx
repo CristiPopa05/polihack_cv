@@ -18,13 +18,22 @@ import {
   tailorCV as apiTailorCV,
   uploadCV as apiUploadCV,
   prepareApplication,
+  submitApplication,
+  openPlatformLogin,
   updateApplicationStatus,
   saveInterviewSection,
   prepareMasterCV,
 } from "@/services/api";
 
 const AppContext = createContext(null);
-const IDLE_AUTO_APPLY = { running: false, steps: [], prepared: 0, error: "" };
+const IDLE_AUTO_APPLY = {
+  running: false,
+  steps: [],
+  prepared: 0,
+  submitted: 0,
+  waiting: 0,
+  error: "",
+};
 const MIN_AUTO_SCORE = 30;
 const SESSION_KEY = "jobpilot_local_session";
 function storedUser() {
@@ -53,6 +62,7 @@ export function AppProvider({ children }) {
   const [applicationHistory, setApplicationHistory] = useState([]);
   const [error, setError] = useState("");
   const [autoApplyState, setAutoApplyState] = useState(IDLE_AUTO_APPLY);
+  const [submitResults, setSubmitResults] = useState({});
   const [revision, setRevision] = useState(0);
   const currentUser = useRef(user);
   currentUser.current = user;
@@ -141,6 +151,7 @@ export function AppProvider({ children }) {
     setTailoredByJobId({});
     setApplicationHistory([]);
     setAutoApplyState(IDLE_AUTO_APPLY);
+    setSubmitResults({});
     setError("");
     setWorkspaceLoading(false);
     setJobsLoaded(false);
@@ -370,12 +381,44 @@ export function AppProvider({ children }) {
     },
     [user, report],
   );
+  const sendApplication = useCallback(
+    async (jobId, mode = "submit") => {
+      setError("");
+      try {
+        const result = await submitApplication(jobId, user, mode);
+        setSubmitResults((items) => ({ ...items, [jobId]: result }));
+        if (result.status === "submitted")
+          setApplicationHistory((items) =>
+            items.map((item) =>
+              item.jobId === jobId ? { ...item, status: "applied" } : item,
+            ),
+          );
+        return result;
+      } catch (err) {
+        report(err);
+        throw err;
+      }
+    },
+    [user, report],
+  );
+  const connectPlatform = useCallback(
+    async (platform) => {
+      setError("");
+      try {
+        return await openPlatformLogin(platform);
+      } catch (err) {
+        report(err);
+        throw err;
+      }
+    },
+    [report],
+  );
   /*
     Agentul automat: caută joburi, alege cele mai potrivite (cu descriere completă),
     adaptează CV-ul și scrie mesajul pentru fiecare. Trimiterea rămâne la utilizator.
   */
   const autoApply = useCallback(
-    async ({ count = 3 } = {}) => {
+    async ({ count = 3, autoSubmit = true } = {}) => {
       if (autoApplyState.running) return null;
       if (!masterCV?.isComplete) {
         const message =
@@ -399,6 +442,8 @@ export function AppProvider({ children }) {
       setError("");
       setAutoApplyState({ ...IDLE_AUTO_APPLY, running: true });
       let prepared = 0;
+      let submitted = 0;
+      let waiting = 0;
       try {
         let pool = jobs;
         if (!jobsLoaded || !pool.length) {
@@ -457,11 +502,41 @@ export function AppProvider({ children }) {
               );
           } catch {
             /* The CV is ready; the message can be regenerated on the Apply page. */
+            prepared += 1;
+            continue;
           }
           prepared += 1;
+          if (autoSubmit && job.applyUrl && alive()) {
+            step(`Trimit candidatura pe ${job.platform || "site"}: ${label}`);
+            try {
+              const result = await submitApplication(job.id, user);
+              if (alive())
+                setSubmitResults((items) => ({ ...items, [job.id]: result }));
+              if (result.status === "submitted") {
+                submitted += 1;
+                if (alive())
+                  setApplicationHistory((items) =>
+                    items.map((item) =>
+                      item.jobId === job.id
+                        ? { ...item, status: "applied" }
+                        : item,
+                    ),
+                  );
+              } else {
+                waiting += 1;
+              }
+            } catch {
+              waiting += 1;
+            }
+          }
         }
         step(
-          `Gata: ${prepared} ${prepared === 1 ? "candidatură pregătită" : "candidaturi pregătite"}. Verifică și trimite.`,
+          autoSubmit
+            ? `Gata: ${submitted} din ${prepared} trimise automat.` +
+                (waiting
+                  ? ` ${waiting} ${waiting === 1 ? "așteaptă" : "așteaptă"} un pas de la tine (login sau verificare pe site).`
+                  : "")
+            : `Gata: ${prepared} ${prepared === 1 ? "candidatură pregătită" : "candidaturi pregătite"}. Verifică și trimite.`,
           "done",
         );
         if (alive())
@@ -469,9 +544,11 @@ export function AppProvider({ children }) {
             running: false,
             steps: [...steps],
             prepared,
+            submitted,
+            waiting,
             error: "",
           });
-        return { prepared };
+        return { prepared, submitted, waiting };
       } catch (err) {
         if (alive())
           setAutoApplyState({
@@ -552,6 +629,9 @@ export function AppProvider({ children }) {
         preparePersonalApplication,
         markApplication,
         autoApply,
+        sendApplication,
+        connectPlatform,
+        submitResults,
         autoApplyState,
         resetAutoApply: () => setAutoApplyState(IDLE_AUTO_APPLY),
       }}

@@ -98,6 +98,27 @@ async function mockApi(page, calls) {
         },
       });
     }
+    if (path === "/api/applications/submit") {
+      const body = route.request().postDataJSON();
+      return route.fulfill({
+        json:
+          body.job_id === "b"
+            ? {
+                status: "submitted",
+                message: "Candidatura a fost trimisă.",
+                url: "",
+              }
+            : {
+                status: "needs_login",
+                message: "Site-ul cere login. Loghează-te o dată.",
+                url: "",
+              },
+      });
+    }
+    if (path === "/api/automation/login")
+      return route.fulfill({
+        json: { status: "needs_login", message: "ok", url: "" },
+      });
     if (path === "/api/applications/status")
       return route.fulfill({ json: { ok: true } });
     return route.fulfill({ status: 404, json: { detail: { message: path } } });
@@ -112,6 +133,10 @@ test("account icon replaces header stats and agent prepares applications", async
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await mockApi(page, calls);
+  // Job ads open in a new tab: keep them offline.
+  await context.route("https://example.com/**", (route) =>
+    route.fulfill({ body: "<html><body>Anunț</body></html>" }),
+  );
   await page.goto("/auth");
   await page.getByLabel("Email", { exact: true }).fill("ana@example.com");
   await page.getByLabel("Parolă", { exact: true }).fill("secret123");
@@ -130,33 +155,42 @@ test("account icon replaces header stats and agent prepares applications", async
   ).toBeVisible();
   await page.getByRole("link", { name: "Înapoi la hartă" }).click();
 
-  // Agent: picks the 2 best matches (b needs its details), skips the low score.
+  // Agent: picks the 3 best matches (b needs its details), skips the low score,
+  // then submits each on the job site.
   await page.getByRole("button", { name: "3", exact: true }).waitFor();
   await page
-    .getByRole("button", { name: "Pornește agentul pentru 3 joburi" })
+    .getByRole("button", { name: "Aplică automat la 3 joburi" })
     .click();
-  await expect(page.getByText(/Gata: 3 candidaturi pregătite/)).toBeVisible();
+  await expect(page.getByText(/Gata: 1 din 3 trimise automat/)).toBeVisible();
   expect(calls).toContain("/api/jobs/details/b");
   expect(calls.filter((p) => p === "/api/tailor-job")).toHaveLength(3);
   expect(calls.filter((p) => p === "/api/applications/draft")).toHaveLength(3);
+  expect(calls.filter((p) => p === "/api/applications/submit")).toHaveLength(3);
 
-  await page
-    .getByRole("button", { name: "Verifică și trimite candidaturile" })
-    .click();
-  await expect(page.getByText("Bună ziua, aplic pentru b.")).toBeVisible();
+  await page.getByRole("button", { name: "Vezi candidaturile" }).click();
+  await expect(page.getByText("Candidatura a fost trimisă.")).toBeVisible();
+  await expect(page.getByLabel("Stadiu Firma b")).toHaveValue("applied");
+  await expect(page.getByLabel("Stadiu Firma a")).toHaveValue("ready");
   await expect(page.getByText("Firma low")).toHaveCount(0);
 
-  // The user confirms each one.
+  // A site that needs login: the user can retry automatically or apply by hand.
+  await expect(
+    page.getByText("Site-ul cere login. Loghează-te o dată.").first(),
+  ).toBeVisible();
   const popup = context.waitForEvent("page");
-  await page
-    .getByRole("button", { name: "Copiază mesajul și deschide anunțul" })
-    .first()
+  const firmaA = page.locator("article", { hasText: "Firma a" });
+  await firmaA
+    .getByRole("button", {
+      name: "Aplic eu: copiază mesajul și deschide anunțul",
+    })
     .click();
   expect((await popup).url()).toContain("https://example.com/");
-  await page
-    .getByRole("button", { name: "Am trimis candidatura" })
-    .first()
-    .click();
-  await expect(page.getByText("Trimisă de tine").first()).toBeVisible();
+  await firmaA.getByRole("button", { name: "Am trimis candidatura" }).click();
+  await expect(page.getByLabel("Stadiu Firma a")).toHaveValue("applied");
+
+  // Account page: connect a job site for the agent.
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Conectează Hipo" }).click();
+  expect(calls).toContain("/api/automation/login");
   expect(errors).toEqual([]);
 });

@@ -299,6 +299,20 @@ export async function prepareApplication(jobId, user) {
     body: JSON.stringify({ user_id: uid(user), job_id: jobId }),
   });
 }
+// Agentul deschide site-ul anunțului (Chrome local) și trimite CV-ul + mesajul.
+// status: submitted | filled | needs_login | needs_user | unsupported
+export async function submitApplication(jobId, user, mode = "submit") {
+  return requestApi("/api/applications/submit", {
+    method: "POST",
+    body: JSON.stringify({ user_id: uid(user), job_id: jobId, mode }),
+  });
+}
+export async function openPlatformLogin(platform) {
+  return requestApi("/api/automation/login", {
+    method: "POST",
+    body: JSON.stringify({ platform }),
+  });
+}
 export async function updateApplicationStatus(jobId, status, user) {
   return requestApi("/api/applications/status", {
     method: "PATCH",

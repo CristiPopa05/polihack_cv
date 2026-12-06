@@ -15,7 +15,7 @@ from .api.auth import build_auth_router
 from .api.career import build_career_router, onboarding_state
 from .api.cv import build_cv_router
 from .api.jobs import build_jobs_router
-from .core.config import Settings
+from .core.config import BACKEND_DIR, Settings
 from .schemas import (
     ChatRequest,
     DashboardResponse,
@@ -27,6 +27,7 @@ from .schemas import (
 )
 from .schemas.cv import InterviewResponse
 from .schemas.job import JobListing
+from .services.auto_submit import BrowserApplier
 from .services.cv_parser import CVImportError
 from .services.job_search import hydrate_job
 from .services.llm_client import AIOutputError, AIUnavailable
@@ -61,6 +62,7 @@ def create_app(
                 app.state.ai_client = None
                 yield
         finally:
+            await app.state.applier.close()
             close = getattr(app.state.store, "close", None)
             if close:
                 await asyncio.to_thread(close)
@@ -75,6 +77,12 @@ def create_app(
     app.state.settings = settings
     app.state.store = store or create_store(settings)
     app.state.ai_client = None
+    profile_dir = settings.auto_apply_profile_dir
+    app.state.applier = BrowserApplier(
+        profile_dir if profile_dir.is_absolute() else BACKEND_DIR / profile_dir,
+        channel=settings.auto_apply_browser_channel or None,
+        headless=settings.auto_apply_headless,
+    )
     # Lock survives for as long as a request holds a reference; idle users do not
     # accumulate locks. One worker serializes interview turns for each user.
     app.state.user_locks = WeakValueDictionary()
@@ -112,7 +120,10 @@ def create_app(
 
     app.include_router(
         build_career_router(
-            store=app.state.store, user_lock=user_lock, ai_options=ai_options
+            store=app.state.store,
+            user_lock=user_lock,
+            ai_options=ai_options,
+            applier=lambda: app.state.applier if settings.auto_apply_enabled else None,
         )
     )
 

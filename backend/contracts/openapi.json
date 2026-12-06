@@ -717,6 +717,85 @@
         }
       }
     },
+    "/api/applications/submit": {
+      "post": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Submit",
+        "description": "Open the job site and send the prepared CV + message (see auto_submit).",
+        "operationId": "submit_api_applications_submit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automation/login": {
+      "post": {
+        "tags": [
+          "Career journey"
+        ],
+        "summary": "Platform Login",
+        "operationId": "platform_login_api_automation_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/applications/status": {
       "patch": {
         "tags": [
@@ -2237,6 +2316,24 @@
         ],
         "title": "OnboardingState"
       },
+      "PlatformLoginRequest": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "hipo",
+              "ejobs"
+            ],
+            "title": "Platform"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform"
+        ],
+        "title": "PlatformLoginRequest"
+      },
       "ProfileSaveRequest": {
         "properties": {
           "user_id": {
@@ -2385,6 +2482,38 @@
           "message"
         ],
         "title": "SourceStatus"
+      },
+      "SubmitRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "User Id",
+            "default": "demo_user"
+          },
+          "job_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Job Id"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "submit",
+              "fill"
+            ],
+            "title": "Mode",
+            "default": "submit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "title": "SubmitRequest"
       },
       "TailoredCV": {
         "properties": {

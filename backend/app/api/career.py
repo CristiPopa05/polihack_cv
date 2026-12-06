@@ -35,6 +35,15 @@ class ApplicationRequest(Schema):
     job_id: str = Field(min_length=1, max_length=256)
 
 
+class SubmitRequest(ApplicationRequest):
+    # "fill": complete the form and let the user press Send in the window.
+    mode: Literal["submit", "fill"] = "submit"
+
+
+class PlatformLoginRequest(Schema):
+    platform: Literal["hipo", "ejobs"]
+
+
 class ApplicationStatusRequest(ApplicationRequest):
     status: Literal["ready", "applied", "interview", "rejected"]
 
@@ -76,7 +85,7 @@ def imported_cv_summary(profile: MasterProfile) -> str:
     )
 
 
-def build_career_router(*, store, user_lock, ai_options):
+def build_career_router(*, store, user_lock, ai_options, applier=lambda: None):
     router = APIRouter(tags=["Career journey"])
 
     @router.post("/api/onboarding/start", response_model=OnboardingState)
@@ -344,6 +353,82 @@ def build_career_router(*, store, user_lock, ai_options):
                 application.cover_letter = result.message
                 application.subject = result.subject
             return application
+
+    @router.post("/api/applications/submit")
+    async def submit(body: SubmitRequest):
+        """Open the job site and send the prepared CV + message (see auto_submit)."""
+        from ..schemas import Application
+        from ..services.auto_submit import Applicant
+
+        browser = applier()
+        if browser is None:
+            raise HTTPException(
+                503,
+                detail={
+                    "message": "Aplicarea automată nu este activă pe acest server."
+                },
+            )
+        user = await asyncio.to_thread(store.get_user, body.user_id)
+        raw = user["applications"].get(body.job_id)
+        if not raw:
+            raise HTTPException(
+                404,
+                detail={
+                    "message": "Personalizează mai întâi CV-ul pentru acest anunț."
+                },
+            )
+        application = Application.model_validate(raw)
+        if application.status != "ready":
+            return {
+                "status": "submitted",
+                "message": "Candidatura este deja trimisă.",
+                "url": "",
+            }
+        if not application.cover_letter:
+            raise HTTPException(
+                409, detail={"message": "Pregătește întâi mesajul de candidatură."}
+            )
+        url = application.job_data.apply_url
+        if not url:
+            raise HTTPException(
+                409, detail={"message": "Anunțul nu are o pagină de aplicare."}
+            )
+        profile = MasterProfile.model_validate(user["profile"])
+        pdf = await asyncio.to_thread(
+            create_cv_pdf, profile, application.tailored_cv, "modern"
+        )
+        applicant = Applicant(
+            full_name=profile.full_name,
+            email=profile.email,
+            phone=profile.phone,
+            message=application.cover_letter,
+            subject=application.subject,
+            pdf=pdf,
+            pdf_name="CV_"
+            + re.sub(r"[^\w-]+", "_", profile.full_name or "Candidat")
+            + ".pdf",
+        )
+        result = await browser.submit(url, applicant, dry_run=body.mode == "fill")
+        if result.status == "submitted":
+            await asyncio.to_thread(
+                store.update_application,
+                body.user_id,
+                body.job_id,
+                {"status": "applied"},
+            )
+        return result.as_dict()
+
+    @router.post("/api/automation/login")
+    async def platform_login(body: PlatformLoginRequest):
+        browser = applier()
+        if browser is None:
+            raise HTTPException(
+                503,
+                detail={
+                    "message": "Aplicarea automată nu este activă pe acest server."
+                },
+            )
+        return (await browser.open_login(body.platform)).as_dict()
 
     @router.patch("/api/applications/status")
     async def status(body: ApplicationStatusRequest):
