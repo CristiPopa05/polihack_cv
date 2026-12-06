@@ -22,7 +22,7 @@ export function AppLogo({ size = 'default', showName = true, subtitle, className
               large ? 'text-2xl' : 'text-[17px]'
             )}
           >
-            JobPilot
+            <span className="text-pink">S</span>i<span className="text-teal">V</span>i
           </span>
           {subtitle ? (
             <span className="truncate text-xs font-medium leading-tight text-muted-foreground">
