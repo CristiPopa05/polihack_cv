@@ -11,10 +11,10 @@ export const API_BASE_URL = (import.meta.env?.VITE_API_URL || "").replace(
 const uid = (user) => user?.id || "demo_user";
 
 export async function requestApi(path, options = {}) {
-  const { binary = false, ...requestOptions } = options;
+  const { binary = false, timeoutMs = 120000, ...requestOptions } = options;
   const multipart = requestOptions.body instanceof FormData;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...requestOptions,
@@ -304,6 +304,8 @@ export async function prepareApplication(jobId, user) {
 export async function submitApplication(jobId, user, mode = "submit") {
   return requestApi("/api/applications/submit", {
     method: "POST",
+    // The agent may wait a few minutes while the user logs in on the site.
+    timeoutMs: 6 * 60 * 1000,
     body: JSON.stringify({ user_id: uid(user), job_id: jobId, mode }),
   });
 }

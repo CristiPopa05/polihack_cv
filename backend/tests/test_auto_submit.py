@@ -38,6 +38,23 @@ LOGIN = (
     """<html><body><h1>Frontend</h1><a href="/login.html">Aplică</a></body></html>"""
 )
 LOGIN_FORM = """<html><body><form><input type="email"><input type="password"></form></body></html>"""
+# Login that completes on its own after a moment (stands in for the user typing).
+AUTH_JOB = """<html><body><h1>Frontend</h1><a id="go">Aplică</a>
+<script>document.getElementById('go').href =
+  localStorage.getItem('auth') ? '/form.html' : '/login-slow.html';</script></body></html>"""
+LOGIN_SLOW = """<html><body><form><input type="email"><input type="password"></form>
+<script>setTimeout(() => { localStorage.setItem('auth', '1'); location.href = '/'; }, 800);
+</script></body></html>"""
+# Anti-bot check that the "user" passes after a moment; then the ad itself loads.
+CHECKED_JOB = """<html><head><title>Job</title></head><body><script>
+if (!localStorage.getItem('cf')) {
+  document.title = 'Just a moment...';
+  document.body.innerText = 'Verify you are human';
+  setTimeout(() => { localStorage.setItem('cf', '1'); location.reload(); }, 800);
+} else {
+  document.body.innerHTML = '<h1>Frontend</h1><a href="/form.html">Aplică acum</a>';
+}</script></body></html>"""
+INDEX = "<html><body>Acasă</body></html>"
 CHALLENGE = "<html><head><title>Attention Required! | Cloudflare</title></head><body>Verify you are human</body></html>"
 
 
@@ -51,6 +68,10 @@ def site(tmp_path_factory):
         "job-login.html": LOGIN,
         "login.html": LOGIN_FORM,
         "challenge.html": CHALLENGE,
+        "job-auth.html": AUTH_JOB,
+        "login-slow.html": LOGIN_SLOW,
+        "job-checked.html": CHECKED_JOB,
+        "index.html": INDEX,
     }.items():
         (root / name).write_text(
             html.replace("<html>", '<html><meta charset="utf-8">', 1), encoding="utf-8"
@@ -75,10 +96,15 @@ def applicant():
     )
 
 
-def run(tmp_path, coro_fn):
+def run(tmp_path, coro_fn, wait_for_user_s=0):
     async def go():
         applier = BrowserApplier(
-            tmp_path / "profile", channel=None, headless=True, wait_ms=200
+            tmp_path / "profile",
+            channel=None,
+            headless=True,
+            wait_ms=200,
+            wait_for_user_s=wait_for_user_s,
+            poll_s=0.2,
         )
         try:
             return await coro_fn(applier)
@@ -132,6 +158,35 @@ def test_anti_bot_check_is_never_bypassed(site, tmp_path):
     result = run(tmp_path, lambda a: a.submit(site + "/challenge.html", applicant()))
     assert result.status == "needs_user"
     assert "anti-robot" in result.message
+
+
+def test_waits_for_login_then_submits(site, tmp_path):
+    result = run(
+        tmp_path,
+        lambda a: a.submit(site + "/job-auth.html", applicant()),
+        wait_for_user_s=10,
+    )
+    assert result.status == "submitted", result
+
+
+def test_waits_for_anti_bot_check_then_submits(site, tmp_path):
+    result = run(
+        tmp_path,
+        lambda a: a.submit(site + "/job-checked.html", applicant()),
+        wait_for_user_s=10,
+    )
+    assert result.status == "submitted", result
+
+
+def test_gives_up_after_waiting_and_keeps_window(site, tmp_path):
+    result = run(
+        tmp_path,
+        lambda a: a.submit(site + "/job-login.html", applicant()),
+        wait_for_user_s=1,
+    )
+    assert result.status == "needs_login"
+    assert "Nu te-ai conectat" in result.message
+    assert "page" not in result.as_dict()
 
 
 def test_bestjobs_is_not_automated(tmp_path):

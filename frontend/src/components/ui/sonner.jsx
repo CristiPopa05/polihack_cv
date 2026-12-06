@@ -6,6 +6,7 @@ export function Toaster({ ...props }) {
       theme="light"
       position="top-center"
       offset={72}
+      mobileOffset={{ top: 72 }}
       duration={2400}
       toastOptions={{
         classNames: {

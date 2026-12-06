@@ -82,6 +82,7 @@ def create_app(
         profile_dir if profile_dir.is_absolute() else BACKEND_DIR / profile_dir,
         channel=settings.auto_apply_browser_channel or None,
         headless=settings.auto_apply_headless,
+        wait_for_user_s=settings.auto_apply_wait_seconds,
     )
     # Lock survives for as long as a request holds a reference; idle users do not
     # accumulate locks. One worker serializes interview turns for each user.

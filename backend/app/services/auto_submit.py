@@ -10,7 +10,7 @@ open for the user to finish.
 import asyncio
 import re
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -49,8 +49,13 @@ class SubmitResult:
     message: str
     url: str = ""
 
+    # Set when a login or anti-bot check stopped the flow on this page.
+    page: object = field(default=None, repr=False, compare=False)
+
     def as_dict(self) -> dict:
-        return asdict(self)
+        data = asdict(self)
+        data.pop("page", None)
+        return data
 
 
 def platform_of(url: str) -> str:
@@ -80,11 +85,16 @@ class BrowserApplier:
         channel: str | None = "chrome",
         headless: bool = False,
         wait_ms: int = 2500,
+        wait_for_user_s: float = 240,
+        poll_s: float = 2,
     ):
         self.profile_dir = profile_dir
         self.channel = channel
         self.headless = headless
         self.wait_ms = wait_ms
+        # How long to wait for the user to log in / pass a check in the window.
+        self.wait_for_user_s = wait_for_user_s
+        self.poll_s = poll_s
         self._lock = asyncio.Lock()
         self._playwright = None
         self._context = None
@@ -176,19 +186,64 @@ class BrowserApplier:
             await page.bring_to_front()
             return SubmitResult(
                 "needs_user",
-                "Site-ul cere o verificare anti-robot. Rezolv-o în fereastra deschisă, apoi apasă din nou „Trimite automat”.",
+                "Site-ul cere o verificare anti-robot. Rezolv-o în fereastra Chrome, apoi apasă din nou „Trimite automat”.",
                 page.url,
+                page,
             )
         if await page.locator("input[type=password]:visible").count():
             await page.bring_to_front()
             return SubmitResult(
                 "needs_login",
-                "Site-ul cere login. Loghează-te o dată în fereastra deschisă, apoi apasă din nou „Trimite automat”.",
+                "Site-ul cere login. Loghează-te o dată în fereastra Chrome, apoi apasă din nou „Trimite automat”.",
                 page.url,
+                page,
             )
         return None
 
     async def _apply(self, page, url, applicant: Applicant, dry_run) -> SubmitResult:
+        """Run the flow; on a login or anti-bot check, wait for the user, then resume."""
+        result = None
+        for _attempt in range(3):
+            result = await self._attempt(page, url, applicant, dry_run)
+            stopped_on = result.page
+            if stopped_on is None or self.wait_for_user_s <= 0:
+                return result
+            if not await self._await_user(stopped_on):
+                minutes = max(1, round(self.wait_for_user_s / 60))
+                span = "1 minut" if minutes == 1 else f"{minutes} minute"
+                what = (
+                    f"Nu te-ai conectat pe site în {span}."
+                    if result.status == "needs_login"
+                    else f"Verificarea anti-robot nu a fost trecută în {span}."
+                )
+                return SubmitResult(
+                    result.status,
+                    what + " Fereastra Chrome a rămas deschisă: termină acolo, "
+                    "apoi apasă din nou „Trimite automat”.",
+                    stopped_on.url if not stopped_on.is_closed() else url,
+                )
+            page = stopped_on  # resume in the same tab, now logged in / verified
+        return result
+
+    async def _await_user(self, page) -> bool:
+        """Wait (window in front) until the login / check is done by the user."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.wait_for_user_s
+        await page.bring_to_front()
+        while loop.time() < deadline:
+            await asyncio.sleep(self.poll_s)
+            if page.is_closed():
+                return False
+            try:
+                if await self._blocked(page) is None:
+                    await self._settle(page)
+                    if await self._blocked(page) is None:
+                        return True
+            except Exception:
+                continue  # the page is navigating
+        return False
+
+    async def _attempt(self, page, url, applicant: Applicant, dry_run) -> SubmitResult:
         await page.goto(url, wait_until="domcontentloaded", timeout=45000)
         await self._settle(page)
         if blocked := await self._blocked(page):

@@ -100,8 +100,8 @@ export function AutoApplyCard() {
                   Trimite automat pe site
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Se deschide Chrome. Dacă site-ul cere login sau o verificare,
-                  o faci tu o dată.
+                  Prima dată se deschide Chrome: te conectezi pe site sau treci
+                  verificarea, apoi agentul trimite singur.
                 </span>
               </label>
               <Switch

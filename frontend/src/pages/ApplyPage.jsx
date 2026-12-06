@@ -230,7 +230,7 @@ export function ApplyPage() {
                       <Send className="size-5" aria-hidden="true" />
                     )}
                     {busy === item.jobId
-                      ? "Agentul aplică pe site…"
+                      ? "Agentul aplică… (dacă apare login în Chrome, conectează-te acolo)"
                       : `Trimite automat pe ${item.platform || "site"}`}
                   </Button3D>
                 ) : null}

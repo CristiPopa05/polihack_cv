@@ -507,7 +507,9 @@ export function AppProvider({ children }) {
           }
           prepared += 1;
           if (autoSubmit && job.applyUrl && alive()) {
-            step(`Trimit candidatura pe ${job.platform || "site"}: ${label}`);
+            step(
+              `Trimit candidatura pe ${job.platform || "site"}: ${label}. Dacă în Chrome apare login sau o verificare, fă-le acolo; agentul continuă singur.`,
+            );
             try {
               const result = await submitApplication(job.id, user);
               if (alive())

@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     auto_apply_profile_dir: Path = Path("data/browser-profile")
     auto_apply_browser_channel: str = "chrome"
     auto_apply_headless: bool = False
+    # Seconds the agent waits for the user to log in / pass a check, then resumes.
+    auto_apply_wait_seconds: float = Field(default=240, ge=0, le=900)
 
     @property
     def resolved_store_path(self) -> Path:
