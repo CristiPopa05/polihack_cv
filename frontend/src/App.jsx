@@ -1,12 +1,13 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AppProvider, useApp } from '@/context/AppContext';
-import { Toaster } from '@/components/ui/sonner';
-import { AuthPage } from '@/pages/AuthPage';
-import { MapPage } from '@/pages/MapPage';
-import { CVHubPage } from '@/pages/CVHubPage';
-import { JobsPage } from '@/pages/JobsPage';
-import { TailorPage } from '@/pages/TailorPage';
-import { ApplyPage } from '@/pages/ApplyPage';
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AppProvider, useApp } from "@/context/AppContext";
+import { Toaster } from "@/components/ui/sonner";
+import { AuthPage } from "@/pages/AuthPage";
+import { MapPage } from "@/pages/MapPage";
+import { CVHubPage } from "@/pages/CVHubPage";
+import { JobsPage } from "@/pages/JobsPage";
+import { TailorPage } from "@/pages/TailorPage";
+import { ApplyPage } from "@/pages/ApplyPage";
+import { AccountPage } from "@/pages/AccountPage";
 
 function ProtectedRoute({ children }) {
   const { user } = useApp();
@@ -66,8 +67,16 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/account"
+        element={
+          <ProtectedRoute>
+            <AccountPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="*"
-        element={<Navigate to={user ? '/' : '/auth'} replace />}
+        element={<Navigate to={user ? "/" : "/auth"} replace />}
       />
     </Routes>
   );

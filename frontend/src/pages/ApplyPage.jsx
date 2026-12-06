@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   Check,
@@ -7,22 +7,24 @@ import {
   FileText,
   Loader2,
   Mail,
-} from 'lucide-react';
-import { MobileShell } from '@/components/MobileShell';
-import { Button3D } from '@/components/ui/Button3D';
-import { Badge } from '@/components/ui/badge';
-import { useApp } from '@/context/AppContext';
-import { pdfDownloadUrl } from '@/services/api';
+  Send,
+} from "lucide-react";
+import { AutoApplyCard } from "@/components/AutoApplyCard";
+import { MobileShell } from "@/components/MobileShell";
+import { Button3D } from "@/components/ui/Button3D";
+import { Badge } from "@/components/ui/badge";
+import { useApp } from "@/context/AppContext";
+import { pdfDownloadUrl } from "@/services/api";
 const PDFPreview = lazy(() =>
-  import('@/components/PDFPreview').then((module) => ({
+  import("@/components/PDFPreview").then((module) => ({
     default: module.PDFPreview,
-  }))
+  })),
 );
 const LABELS = {
-  ready: 'Pregătită',
-  applied: 'Trimisă de tine',
-  interview: 'Interviu',
-  rejected: 'Închisă',
+  ready: "Pregătită",
+  applied: "Trimisă de tine",
+  interview: "Interviu",
+  rejected: "Închisă",
 };
 export function ApplyPage() {
   const {
@@ -31,10 +33,10 @@ export function ApplyPage() {
     preparePersonalApplication,
     markApplication,
   } = useApp();
-  const [busy, setBusy] = useState('');
-  const [viewPdf, setViewPdf] = useState('');
-  const [copied, setCopied] = useState('');
-  const [clipboardError, setClipboardError] = useState('');
+  const [busy, setBusy] = useState("");
+  const [viewPdf, setViewPdf] = useState("");
+  const [copied, setCopied] = useState("");
+  const [clipboardError, setClipboardError] = useState("");
   const navigate = useNavigate();
   const prepare = async (id) => {
     setBusy(id);
@@ -43,7 +45,7 @@ export function ApplyPage() {
     } catch {
       /* Shared error. */
     } finally {
-      setBusy('');
+      setBusy("");
     }
   };
   const mark = async (id, status) => {
@@ -53,17 +55,23 @@ export function ApplyPage() {
     } catch {
       /* Shared error. */
     } finally {
-      setBusy('');
+      setBusy("");
     }
+  };
+  const sendNow = async (item) => {
+    // Deschidem pagina imediat (în gestul utilizatorului), apoi copiem mesajul.
+    if (item.applyUrl)
+      window.open(item.applyUrl, "_blank", "noopener,noreferrer");
+    await copy(item);
   };
   const copy = async (item) => {
     try {
       await navigator.clipboard.writeText(`${item.subject}\n\n${item.message}`);
       setCopied(item.jobId);
-      setClipboardError('');
+      setClipboardError("");
     } catch {
       setClipboardError(
-        'Copierea automată nu este disponibilă în acest browser. Poți selecta și copia textul mesajului.'
+        "Copierea automată nu este disponibilă în acest browser. Poți selecta și copia textul mesajului.",
       );
     }
   };
@@ -82,13 +90,14 @@ export function ApplyPage() {
             vorbit cu agentul. Citește-le înainte de a le trimite.
           </p>
         </div>
+        <AutoApplyCard />
         {!applicationHistory.length && (
           <div className="rounded-3xl border border-border bg-card p-5">
             <p className="mb-4">
               Când alegi un job, pregătim aici CV-ul adaptat și candidatura
               pentru acel angajator.
             </p>
-            <Button3D fullWidth onClick={() => navigate('/jobs')}>
+            <Button3D fullWidth onClick={() => navigate("/jobs")}>
               Găsește joburi pentru profilul meu
             </Button3D>
           </div>
@@ -104,10 +113,12 @@ export function ApplyPage() {
             className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <Badge variant={item.status === 'applied' ? 'solid' : 'default'}>
-                {LABELS[item.status] || 'Pregătită'}
+              <Badge variant={item.status === "applied" ? "solid" : "default"}>
+                {LABELS[item.status] || "Pregătită"}
               </Badge>
-              <span className="text-xs text-muted-foreground">{item.platform}</span>
+              <span className="text-xs text-muted-foreground">
+                {item.platform}
+              </span>
             </div>
             <div>
               <h2 className="font-display text-lg font-extrabold">
@@ -122,7 +133,7 @@ export function ApplyPage() {
                 className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-border px-3 text-sm font-bold"
                 onClick={() =>
                   setViewPdf((value) =>
-                    value === item.jobId ? '' : item.jobId
+                    value === item.jobId ? "" : item.jobId,
                   )
                 }
               >
@@ -157,7 +168,7 @@ export function ApplyPage() {
                   ) : (
                     <Copy className="size-4" />
                   )}
-                  {copied === item.jobId ? 'Mesaj copiat' : 'Copiază mesajul'}
+                  {copied === item.jobId ? "Mesaj copiat" : "Copiază mesajul"}
                 </button>
               </div>
             ) : (
@@ -175,6 +186,31 @@ export function ApplyPage() {
                 Pregătește mesajul în stilul meu
               </Button3D>
             )}
+            {item.message && item.status === "ready" ? (
+              <div className="flex flex-col gap-2 rounded-2xl border-2 border-pink p-3">
+                <p className="text-sm font-bold text-foreground">
+                  Totul e pregătit. Confirmă tu trimiterea:
+                </p>
+                <Button3D fullWidth onClick={() => sendNow(item)}>
+                  <ArrowUpRight className="size-5" aria-hidden="true" />
+                  {item.applyUrl
+                    ? "Copiază mesajul și deschide anunțul"
+                    : "Copiază mesajul"}
+                </Button3D>
+                <Button3D
+                  fullWidth
+                  variant="secondary"
+                  disabled={Boolean(busy)}
+                  onClick={() => mark(item.jobId, "applied")}
+                >
+                  <Send
+                    className="size-5 text-primary-ink"
+                    aria-hidden="true"
+                  />
+                  Am trimis candidatura
+                </Button3D>
+              </div>
+            ) : null}
             {item.applyUrl && (
               <a
                 className="flex min-h-[50px] items-center justify-center gap-2 rounded-2xl border-b-4 border-pink-edge bg-warning px-4 py-3 font-bold text-primary-foreground"
@@ -182,7 +218,7 @@ export function ApplyPage() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Continuă aplicarea pe {item.platform || 'platformă'}
+                Continuă aplicarea pe {item.platform || "platformă"}
                 <ArrowUpRight className="size-5" />
               </a>
             )}

@@ -1,12 +1,12 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { Briefcase, Check, FileText, LogOut, Play, Send } from 'lucide-react';
-import { AppLogo } from '@/components/AppLogo';
-import { MobileShell } from '@/components/MobileShell';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useApp } from '@/context/AppContext';
-import { JOURNEY_STEPS, TOTAL_STEPS, getJourneyProgress } from '@/lib/journey';
-import { cn } from '@/lib/utils';
+import { Link } from "react-router-dom";
+import { Check, Play, UserRound } from "lucide-react";
+import { AppLogo } from "@/components/AppLogo";
+import { AutoApplyCard } from "@/components/AutoApplyCard";
+import { MobileShell } from "@/components/MobileShell";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useApp } from "@/context/AppContext";
+import { JOURNEY_STEPS, TOTAL_STEPS, getJourneyProgress } from "@/lib/journey";
+import { cn, initials } from "@/lib/utils";
 
 /* Geometria traseului șerpuit (px, într-o coloană fixă de 300px). */
 const MAP_WIDTH = 300;
@@ -17,10 +17,10 @@ const LINK_WIDTH = 148;
 const X_OFFSETS = [-64, 0, 64, 0]; // stânga → centru → dreapta → centru
 
 const BANNER_TITLES = {
-  cv: 'Construiește-ți CV-ul',
-  jobs: 'Alege joburile potrivite',
-  tailor: 'Adaptează CV-ul pe fiecare job',
-  apply: 'Trimite aplicările pregătite',
+  cv: "Construiește-ți CV-ul",
+  jobs: "Alege joburile potrivite",
+  tailor: "Adaptează CV-ul pe fiecare job",
+  apply: "Trimite aplicările pregătite",
 };
 
 function nodeCenter(index) {
@@ -35,39 +35,23 @@ function segmentPath(from, to) {
   return `M ${from.x} ${from.y} C ${from.x} ${midY}, ${to.x} ${midY}, ${to.x} ${to.y}`;
 }
 
-function HeaderStat({ icon: Icon, value, label }) {
-  return (
-    <span
-      title={label}
-      aria-label={label}
-      className="inline-flex h-9 items-center gap-1 rounded-full bg-pink-soft px-2.5 text-[13px] font-bold text-foreground tabular-nums"
-    >
-      <Icon aria-hidden="true" className="size-4 text-primary-ink" strokeWidth={2.4} />
-      {value}
-    </span>
-  );
-}
-
-function MapHeader({ cvPercent, selectedCount, sentCount, onLogout }) {
+function MapHeader({ name }) {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-md">
       <div className="flex items-center justify-between gap-2 px-4 py-2.5">
         <AppLogo />
-        <div className="flex items-center gap-1.5">
-          <HeaderStat icon={FileText} value={`${cvPercent}%`} label={`CV completat ${cvPercent}%`} />
-          <HeaderStat icon={Briefcase} value={selectedCount} label={`${selectedCount} joburi selectate`} />
-          <HeaderStat icon={Send} value={sentCount} label={`${sentCount} aplicări trimise`} />
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onLogout}
-            aria-label="Ieșire din cont"
-            title="Ieșire din cont"
-            className="-mr-1.5 size-10"
-          >
-            <LogOut />
-          </Button>
-        </div>
+        <Link
+          to="/account"
+          aria-label="Contul meu"
+          title="Contul meu"
+          className="flex size-11 items-center justify-center rounded-full border-2 border-pink border-b-4 border-b-pink-edge bg-pink-soft font-display text-sm font-extrabold text-primary-ink transition-[background-color,transform,border-width] duration-150 hover:bg-pink active:translate-y-[2px] active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {name ? (
+            initials(name)
+          ) : (
+            <UserRound className="size-5" aria-hidden="true" />
+          )}
+        </Link>
       </div>
     </header>
   );
@@ -92,23 +76,77 @@ function HeroIllustration() {
       />
       {/* Dosar / CV */}
       <rect x="92" y="34" width="76" height="92" rx="14" fill="#E295B4" />
-      <rect x="92" y="28" width="76" height="92" rx="14" fill="#FFFFFF" stroke="#F4B8D0" strokeWidth="2.5" />
-      <circle cx="113" cy="52" r="9" fill="#FCE8F0" stroke="#F4B8D0" strokeWidth="2" />
+      <rect
+        x="92"
+        y="28"
+        width="76"
+        height="92"
+        rx="14"
+        fill="#FFFFFF"
+        stroke="#F4B8D0"
+        strokeWidth="2.5"
+      />
+      <circle
+        cx="113"
+        cy="52"
+        r="9"
+        fill="#FCE8F0"
+        stroke="#F4B8D0"
+        strokeWidth="2"
+      />
       <rect x="128" y="46" width="28" height="5" rx="2.5" fill="#F4B8D0" />
       <rect x="128" y="55" width="18" height="4" rx="2" fill="#FCE8F0" />
       <rect x="104" y="72" width="52" height="5" rx="2.5" fill="#F4B8D0" />
       <rect x="104" y="83" width="44" height="5" rx="2.5" fill="#FCE8F0" />
       <rect x="104" y="94" width="48" height="5" rx="2.5" fill="#FCE8F0" />
-      <circle cx="164" cy="32" r="12" fill="#1A7A76" stroke="#FFFFFF" strokeWidth="3" />
-      <path d="M158.5 32 L162.5 36 L169.5 28.5" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <circle
+        cx="164"
+        cy="32"
+        r="12"
+        fill="#1A7A76"
+        stroke="#FFFFFF"
+        strokeWidth="3"
+      />
+      <path
+        d="M158.5 32 L162.5 36 L169.5 28.5"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
       {/* Busolă 3D */}
       <circle cx="222" cy="88" r="30" fill="#125451" />
       <circle cx="222" cy="83" r="30" fill="#1A7A76" />
-      <circle cx="222" cy="83" r="21" fill="none" stroke="#FFFFFF" strokeWidth="3" />
-      <path d="M231 72 L225 86 L213 94 L219 80 Z" fill="#F4B8D0" stroke="#FFFFFF" strokeWidth="2.5" strokeLinejoin="round" />
+      <circle
+        cx="222"
+        cy="83"
+        r="21"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="3"
+      />
+      <path
+        d="M231 72 L225 86 L213 94 L219 80 Z"
+        fill="#F4B8D0"
+        stroke="#FFFFFF"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
       {/* Steag la final de drum */}
-      <path d="M286 34 V 8" stroke="#125451" strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M287 9 L 306 15 L 287 22 Z" fill="#F4B8D0" stroke="#E295B4" strokeWidth="2" strokeLinejoin="round" />
+      <path
+        d="M286 34 V 8"
+        stroke="#125451"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M287 9 L 306 15 L 287 22 Z"
+        fill="#F4B8D0"
+        stroke="#E295B4"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
       <circle cx="56" cy="40" r="4" fill="#F4B8D0" />
       <circle cx="268" cy="118" r="3" fill="#F4B8D0" />
       <circle cx="44" cy="76" r="2.5" fill="#E295B4" />
@@ -121,9 +159,11 @@ function StageBanner({ progress }) {
   const percent = Math.round((completedCount / TOTAL_STEPS) * 100);
   const stageLabel = activeStep
     ? `ETAPA ${activeStep.number} • ${activeStep.stage.toUpperCase()}`
-    : 'TOATE ETAPELE • FINALIZATE';
-  const title = activeStep ? BANNER_TITLES[activeStep.id] : 'Toate etapele sunt completate';
-  const target = activeStep?.to || '/apply';
+    : "TOATE ETAPELE • FINALIZATE";
+  const title = activeStep
+    ? BANNER_TITLES[activeStep.id]
+    : "Toate etapele sunt completate";
+  const target = activeStep?.to || "/apply";
 
   return (
     <section
@@ -162,11 +202,19 @@ function StageBanner({ progress }) {
       <div aria-hidden="true" className="my-3 w-px bg-pink-edge/70" />
       <Link
         to={target}
-        aria-label={activeStep ? `Continuă cu pasul ${activeStep.number}: ${activeStep.label}` : 'Deschide aplicările'}
+        aria-label={
+          activeStep
+            ? `Continuă cu pasul ${activeStep.number}: ${activeStep.label}`
+            : "Deschide aplicările"
+        }
         className="flex w-[72px] shrink-0 items-center justify-center text-foreground transition-colors hover:bg-pink-edge/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span className="flex size-11 items-center justify-center rounded-full border-b-4 border-teal-edge bg-teal text-primary-foreground">
-          <Play aria-hidden="true" className="size-5 translate-x-[1px]" fill="currentColor" />
+          <Play
+            aria-hidden="true"
+            className="size-5 translate-x-[1px]"
+            fill="currentColor"
+          />
         </span>
       </Link>
     </section>
@@ -175,7 +223,10 @@ function StageBanner({ progress }) {
 
 function StageDivider({ step }) {
   return (
-    <div className="absolute inset-x-0 top-2 flex items-center gap-3" aria-hidden="true">
+    <div
+      className="absolute inset-x-0 top-2 flex items-center gap-3"
+      aria-hidden="true"
+    >
       <span className="h-px flex-1 bg-border" />
       <span className="rounded-full bg-card px-1 text-[11px] font-bold tracking-[0.06em] text-muted-foreground">
         ETAPA {step.number} • {step.stage.toUpperCase()}
@@ -188,14 +239,14 @@ function StageDivider({ step }) {
 function MapNode({ step, index, state, detail, bubbleLabel }) {
   const Icon = step.icon;
   const center = nodeCenter(index);
-  const isActive = state === 'active';
-  const isDone = state === 'done';
+  const isActive = state === "active";
+  const isDone = state === "done";
 
   return (
     <Link
       to={step.to}
       aria-label={`Pasul ${step.number}: ${step.label}`}
-      aria-current={isActive ? 'step' : undefined}
+      aria-current={isActive ? "step" : undefined}
       className="group absolute flex flex-col items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4"
       style={{
         left: center.x - LINK_WIDTH / 2,
@@ -222,10 +273,11 @@ function MapNode({ step, index, state, detail, bubbleLabel }) {
         ) : null}
         <span
           className={cn(
-            'relative flex size-20 items-center justify-center rounded-full border-b-[6px] transition-[transform,border-width] duration-100 group-active:translate-y-1 group-active:border-b-0',
-            isActive && 'border-teal-edge bg-teal text-primary-foreground',
-            isDone && 'border-pink-edge bg-pink text-foreground',
-            state === 'upcoming' && 'border-[3px] border-b-[6px] border-pink border-b-pink-edge bg-card text-muted-foreground group-hover:bg-pink-soft'
+            "relative flex size-20 items-center justify-center rounded-full border-b-[6px] transition-[transform,border-width] duration-100 group-active:translate-y-1 group-active:border-b-0",
+            isActive && "border-teal-edge bg-teal text-primary-foreground",
+            isDone && "border-pink-edge bg-pink text-foreground",
+            state === "upcoming" &&
+              "border-[3px] border-b-[6px] border-pink border-b-pink-edge bg-card text-muted-foreground group-hover:bg-pink-soft",
           )}
         >
           <Icon aria-hidden="true" className="size-8" strokeWidth={2.4} />
@@ -245,8 +297,8 @@ function MapNode({ step, index, state, detail, bubbleLabel }) {
       </span>
       <span
         className={cn(
-          'mt-0.5 text-xs font-semibold leading-tight',
-          isActive ? 'text-primary-ink' : 'text-muted-foreground'
+          "mt-0.5 text-xs font-semibold leading-tight",
+          isActive ? "text-primary-ink" : "text-muted-foreground",
         )}
       >
         {detail}
@@ -257,7 +309,11 @@ function MapNode({ step, index, state, detail, bubbleLabel }) {
 
 function MapSkeleton() {
   return (
-    <div role="status" aria-label="Se încarcă harta" className="flex flex-col items-center gap-6 pt-2">
+    <div
+      role="status"
+      aria-label="Se încarcă harta"
+      className="flex flex-col items-center gap-6 pt-2"
+    >
       <Skeleton className="h-[120px] w-full rounded-3xl" />
       <Skeleton className="h-[104px] w-full rounded-3xl" />
       {X_OFFSETS.map((offset, index) => (
@@ -275,14 +331,11 @@ function MapSkeleton() {
 export function MapPage() {
   const {
     user,
-    logoutUser,
     masterCV,
     selectedJobIds,
     tailoredByJobId,
     applicationHistory,
   } = useApp();
-  const navigate = useNavigate();
-
   const progress = getJourneyProgress({
     masterCV,
     selectedJobIds,
@@ -291,43 +344,31 @@ export function MapPage() {
   });
 
   const cvPercent = Math.round(Number(masterCV?.completeness) || 0);
-  const firstName = (user?.fullName || '').trim().split(/\s+/)[0];
+  const firstName = (user?.fullName || "").trim().split(/\s+/)[0];
 
   const details = {
-    cv: masterCV ? `${cvPercent}% complet` : 'Încarcă sau creează',
+    cv: masterCV ? `${cvPercent}% complet` : "Încarcă sau creează",
     jobs: selectedJobIds.length
-      ? `${selectedJobIds.length} ${selectedJobIds.length === 1 ? 'selectat' : 'selectate'}`
-      : 'Alege roluri',
+      ? `${selectedJobIds.length} ${selectedJobIds.length === 1 ? "selectat" : "selectate"}`
+      : "Alege roluri",
     tailor: progress.tailoredCount
-      ? `${progress.tailoredCount} ${progress.tailoredCount === 1 ? 'CV adaptat' : 'CV-uri adaptate'}`
-      : 'CV per job',
+      ? `${progress.tailoredCount} ${progress.tailoredCount === 1 ? "CV adaptat" : "CV-uri adaptate"}`
+      : "CV per job",
     apply: progress.sentCount
-      ? `${progress.sentCount} ${progress.sentCount === 1 ? 'trimisă' : 'trimise'}`
+      ? `${progress.sentCount} ${progress.sentCount === 1 ? "trimisă" : "trimise"}`
       : progress.preparedCount
-        ? `${progress.preparedCount} ${progress.preparedCount === 1 ? 'pregătită' : 'pregătite'}`
-        : 'Răspunsuri & trimitere',
+        ? `${progress.preparedCount} ${progress.preparedCount === 1 ? "pregătită" : "pregătite"}`
+        : "Răspunsuri & trimitere",
   };
 
-  const bubbleLabel = progress.completedCount === 0 ? 'ÎNCEPE' : 'CONTINUĂ';
-
-  const handleLogout = () => {
-    logoutUser();
-    navigate('/auth');
-  };
+  const bubbleLabel = progress.completedCount === 0 ? "ÎNCEPE" : "CONTINUĂ";
 
   const centers = JOURNEY_STEPS.map((_, index) => nodeCenter(index));
   const mapHeight = JOURNEY_STEPS.length * SECTION_HEIGHT;
 
   return (
     <MobileShell
-      header={
-        <MapHeader
-          cvPercent={cvPercent}
-          selectedCount={selectedJobIds.length}
-          sentCount={progress.sentCount}
-          onLogout={handleLogout}
-        />
-      }
+      header={<MapHeader name={user?.fullName} />}
       loadingFallback={<MapSkeleton />}
       contentClassName="pt-3"
     >
@@ -335,14 +376,20 @@ export function MapPage() {
         {/* Zonă hero: spațiere vizuală între logo și hartă */}
         <div className="flex flex-col gap-3 pb-6">
           <p className="text-center text-sm font-semibold text-muted-foreground">
-            {firstName ? `Salut, ${firstName}! ` : ''}Drumul tău spre jobul potrivit
+            {firstName ? `Salut, ${firstName}! ` : ""}Drumul tău spre jobul
+            potrivit
           </p>
           <HeroIllustration />
           <StageBanner progress={progress} />
+          {masterCV?.isComplete ? <AutoApplyCard /> : null}
         </div>
 
         {/* Harta verticală șerpuită */}
-        <nav aria-label="Harta etapelor" className="relative mx-auto" style={{ width: MAP_WIDTH, height: mapHeight }}>
+        <nav
+          aria-label="Harta etapelor"
+          className="relative mx-auto"
+          style={{ width: MAP_WIDTH, height: mapHeight }}
+        >
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
@@ -360,10 +407,10 @@ export function MapPage() {
                   key={index}
                   d={segmentPath(from, to)}
                   fill="none"
-                  stroke={bothDone ? '#F4B8D0' : '#F3D5E1'}
+                  stroke={bothDone ? "#F4B8D0" : "#F3D5E1"}
                   strokeWidth={bothDone ? 6 : 5}
                   strokeLinecap="round"
-                  strokeDasharray={bothDone ? undefined : '1 14'}
+                  strokeDasharray={bothDone ? undefined : "1 14"}
                 />
               );
             })}
@@ -371,10 +418,10 @@ export function MapPage() {
 
           {JOURNEY_STEPS.map((step, index) => {
             const state = progress.done[step.id]
-              ? 'done'
+              ? "done"
               : progress.activeId === step.id
-                ? 'active'
-                : 'upcoming';
+                ? "active"
+                : "upcoming";
             return (
               <div key={step.id}>
                 <div
